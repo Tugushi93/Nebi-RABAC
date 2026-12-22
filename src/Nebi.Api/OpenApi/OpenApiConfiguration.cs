@@ -7,16 +7,8 @@ namespace Nebi.Api.OpenApi;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The Access Management endpoints are minimal APIs and describe themselves. The proxy routes do
-/// not: they are YARP configuration, not endpoints with metadata, so nothing about them appears
-/// in a generated document. They are merged in from the product catalog and the endpoint
-/// permission manifests, which is what already defines which method and path of which product is
-/// protected and by which key. The description therefore cannot drift from the routes the
-/// application actually serves.
-/// </para>
-/// <para>
-/// Each surface keeps its own tags, so the UI shows Access Management split by resource, the
-/// internal decision API on its own, and one group per routed product.
+/// Every endpoint is a minimal API and describes itself. Each surface keeps its own tags, so the
+/// UI shows Access Management split by resource and the internal decision API on its own.
 /// </para>
 /// <para>
 /// Development only. A published description of every administrative endpoint is not something a
@@ -30,7 +22,7 @@ public static class OpenApiConfiguration
 
     public const string BearerScheme = "Bearer";
 
-    /// <summary>The document the Swagger UI loads: generated endpoints plus the proxy routes.</summary>
+    /// <summary>The document the Swagger UI loads.</summary>
     public const string DocumentPath = "/openapi/v1.json";
 
     public static IServiceCollection AddNebiOpenApi(this IServiceCollection services)
@@ -46,17 +38,15 @@ public static class OpenApiConfiguration
                     Title = "Nebi Access Control",
                     Version = "v1",
                     Description =
-                        "One application, three modules.\n\n" +
+                        "One application, two modules.\n\n" +
                         "**Access Management** is the control plane: groups, roles, permission " +
                         "assignments, group membership and scope configuration, per product and " +
                         "organization. Every call needs a bearer token and an `access.*` permission in " +
                         "the organization it targets; being authenticated grants nothing on its own.\n\n" +
-                        "**Authorization** is the data plane: it evaluates that configuration. The proxy " +
-                        "reaches it by an in-process call, not over HTTP.\n\n" +
-                        "**Proxy** groups are the protected product routes served through YARP. They need " +
-                        "a bearer token and, for callers in more than one organization, the " +
-                        "`X-Nebi-Active-Organization` header. A request reaches the product only when the " +
-                        "decision allows it."
+                        "**Authorization** is the data plane: it evaluates that configuration and answers " +
+                        "`POST /authz/decide`. Each Nebi product runs its own gateway, calls that " +
+                        "endpoint and enforces the answer itself. This application forwards no product " +
+                        "traffic."
                 };
 
                 document.Components ??= new OpenApiComponents();
@@ -110,10 +100,6 @@ public static class OpenApiConfiguration
 
                 return Task.CompletedTask;
             });
-
-            // The proxy routes are merged in here, during generation, so the UI loads one
-            // document describing the whole application.
-            options.AddDocumentTransformer<ProxyRouteDocumentTransformer>();
         });
 
         return services;

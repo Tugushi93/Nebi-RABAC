@@ -53,20 +53,18 @@ public class OpenApiSecurityTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/hr/employees", "get")]
-    [InlineData("/hr/employees/{employeeId}", "put")]
-    [InlineData("/crm/customers", "get")]
-    [InlineData("/crm/customers", "post")]
-    public void Every_protected_proxy_operation_names_the_bearer_scheme(string path, string method)
+    [InlineData("/api/access-management/groups/create", "post")]
+    [InlineData("/api/access-management/groups/add-member", "post")]
+    [InlineData("/api/access-management/scopes/configure", "post")]
+    [InlineData("/api/access-management/organizations/list", "post")]
+    public void Every_protected_operation_names_the_bearer_scheme(string path, string method)
         => Assert.Equal(["Bearer"], SchemeNames(Operation(path, method)));
 
     [Fact]
     public void So_does_every_protected_operation_in_the_whole_document()
     {
         // Named individually above so a failure says which route; asserted in bulk here so a
-        // route added later cannot be left out of both. The proxy routes are derived from the
-        // permission manifest, which differs between this configuration and the deployed one, so
-        // the bulk form is what covers them all rather than a longer list of literals.
+        // route added later cannot be left out of both.
         var unprotected = Operations()
             .Where(entry => !IsKnownAnonymous(entry.Path))
             .Where(entry => !SchemeNames(entry.Operation).SequenceEqual(["Bearer"]))
@@ -75,10 +73,8 @@ public class OpenApiSecurityTests : IAsyncLifetime
 
         Assert.Empty(unprotected);
 
-        // And the sweep must actually have swept the proxy surface, not just the generated
-        // endpoints: a transformer that stopped injecting routes would otherwise pass it.
-        Assert.Contains(Operations(), entry => entry.Path.StartsWith("/hr/", StringComparison.Ordinal));
-        Assert.Contains(Operations(), entry => entry.Path.StartsWith("/crm/", StringComparison.Ordinal));
+        // And the sweep must actually have swept something: an empty document would pass it.
+        Assert.Contains(Operations(), entry => entry.Path.StartsWith("/api/access-management/", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -96,34 +92,23 @@ public class OpenApiSecurityTests : IAsyncLifetime
     }
 
     [Fact]
-    public void An_approved_public_route_is_documented_as_anonymous()
+    public void The_decision_endpoint_documents_the_credential_it_actually_uses()
     {
-        // crm-public declares Nebi.Protected: false and is listed in ApprovedPublicRoutes. It is
-        // forwarded without a decision, so the document must not ask a reader for a token.
-        var operation = Operation("/crm/public/ping", "get");
-
-        Assert.Empty(operation.GetProperty("security").EnumerateArray());
-        Assert.Contains("Proxy / ", operation.GetProperty("tags")[0].GetString());
-    }
-
-    [Fact]
-    public void The_organization_header_carries_a_value_that_works()
-    {
-        // Without an example the UI offers the parameter's own name as the value, and a request
-        // asking to act in an organization called "X-Nebi-Active-Organization" is refused.
-        var parameter = Operation("/hr/employees", "get")
+        // It carries no user identity, so an empty security list is the truth. What restricts it
+        // is a service credential, and a reader who cannot see that in the document would read
+        // "anonymous" as "open".
+        var parameter = Operation("/authz/decide", "post")
             .GetProperty("parameters")
             .EnumerateArray()
-            .Single(p => p.GetProperty("name").GetString() == "X-Nebi-Active-Organization");
+            .Single(p => p.GetProperty("name").GetString() == "X-Nebi-Service-Token");
 
-        Assert.Equal("org-a", parameter.GetProperty("example").GetString());
         Assert.Equal("header", parameter.GetProperty("in").GetString());
     }
 
     // ---- helpers ----------------------------------------------------------------------------
 
     private static bool IsKnownAnonymous(string path)
-        => path is "/authz/decide" or "/dev/users" or "/dev/token" or "/crm/public/ping";
+        => path is "/authz/decide" or "/dev/users" or "/dev/token" or "/health/live" or "/health/ready";
 
     /// <summary>The scheme names an operation requires, in document order.</summary>
     private static string[] SchemeNames(JsonElement operation)

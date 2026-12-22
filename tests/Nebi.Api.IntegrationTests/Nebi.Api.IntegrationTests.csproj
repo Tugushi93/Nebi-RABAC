@@ -15,17 +15,11 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\Nebi.Api\Nebi.Api.csproj" />
-    
   </ItemGroup>
 
-  <!--
-    The proxy deployment configuration used by the proxy integration tests, linked rather than
-    copied so the two suites cannot drift apart.
-  -->
+  <!-- The configuration root the test hosts run against. -->
   <ItemGroup>
-    <Content Include="..\Nebi.Authorization.Proxy.IntegrationTests\TestConfiguration\*.json"
-             Link="TestConfiguration\%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="TestConfiguration\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

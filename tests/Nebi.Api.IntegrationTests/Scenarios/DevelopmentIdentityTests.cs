@@ -13,12 +13,15 @@ namespace Nebi.Api.IntegrationTests.Scenarios;
 /// </summary>
 /// <remarks>
 /// The question these answer is not "does it return a token" but "is the token honest": does it
-/// assert exactly what the access configuration says about that user, and nothing the caller
-/// would like it to say. Every assertion about reach is made by sending the token through the
-/// ordinary pipeline and looking at what the destination received.
+/// assert exactly what the access configuration says about that user, and nothing the caller would
+/// like it to say. Acceptance is asserted by sending the token at a bearer-protected endpoint and
+/// letting the ordinary handler judge it.
 /// </remarks>
 public class DevelopmentIdentityTests : IAsyncLifetime
 {
+    /// <summary>A bearer-protected endpoint that answers from the caller's identity alone.</summary>
+    private const string Organizations = "/api/access-management/organizations/list";
+
     private readonly DevelopmentIdentityTestEnvironment _environment = new();
 
     public Task InitializeAsync() => _environment.InitializeAsync();
@@ -119,70 +122,27 @@ public class DevelopmentIdentityTests : IAsyncLifetime
         Assert.Equal("unknown_development_user", problem.GetProperty("reasonCode").GetString());
     }
 
-    // ---- what a token can reach ------------------------------------------------------------------
+    // ---- what a token is accepted as -------------------------------------------------------------
 
     [Fact]
-    public async Task An_issued_token_is_validated_by_the_ordinary_bearer_handler_and_forwarded()
+    public async Task An_issued_token_is_validated_by_the_ordinary_bearer_handler()
     {
+        // The claim is that /dev/token mints a real credential rather than a convenience string.
+        // The only way to show it is to let the handler that would validate a token from the
+        // identity provider validate this one, at an endpoint that refuses anyone it cannot read.
         var token = await IssueAsync("user-nino");
 
-        var response = await SendAsync(HttpMethod.Get, "/hr/employees", token, "org-a");
+        var response = await SendAsync(Organizations, token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("/employees", _environment.ForwardedPaths);
-    }
-
-    [Fact]
-    public async Task The_scope_of_the_grant_still_decides_what_an_issued_token_reaches()
-    {
-        var token = await IssueAsync("user-nino");
-
-        // Nino holds hr.employee.update, scoped to Finance. A token changes none of that.
-        var outside = await SendAsync(HttpMethod.Put, "/hr/employees/emp-a-it-1", token, "org-a");
-
-        Assert.Equal(HttpStatusCode.Forbidden, outside.StatusCode);
-        Assert.Equal("target_outside_scope", await ReasonCodeAsync(outside));
-        Assert.False(_environment.Forwarded);
-
-        var inside = await SendAsync(HttpMethod.Put, "/hr/employees/emp-a-finance-1", token, "org-a");
-
-        Assert.Equal(HttpStatusCode.OK, inside.StatusCode);
-        Assert.Contains("/employees/emp-a-finance-1", _environment.ForwardedPaths);
-    }
-
-    [Fact]
-    public async Task An_organization_the_token_does_not_assert_cannot_be_selected_by_header()
-    {
-        // Levan's org-b membership is disabled, so the token does not carry org-b. Asking for it
-        // in the header is the whole attack the old caller-supplied list made unnecessary.
-        var token = await IssueAsync("user-levan");
-
-        var response = await SendAsync(HttpMethod.Get, "/hr/employees", token, "org-b");
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("organization_not_a_member", await ReasonCodeAsync(response));
-        Assert.False(_environment.Forwarded);
-    }
-
-    [Fact]
-    public async Task A_disabled_user_is_refused_even_holding_a_valid_token()
-    {
-        var token = await IssueAsync("user-ana");
-
-        var response = await SendAsync(HttpMethod.Get, "/hr/employees", token, "org-a");
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("user_disabled", await ReasonCodeAsync(response));
-        Assert.False(_environment.Forwarded);
     }
 
     [Fact]
     public async Task A_request_without_a_token_is_still_refused()
     {
-        var response = await _environment.Client.GetAsync("/hr/employees");
+        var response = await _environment.Client.PostAsync(Organizations, EmptyBody());
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.False(_environment.Forwarded);
     }
 
     // ---- who may reach the module ----------------------------------------------------------------
@@ -225,31 +185,16 @@ public class DevelopmentIdentityTests : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<DevelopmentTokenResponse>())!;
     }
 
-    private Task<HttpResponseMessage> SendAsync(
-        HttpMethod method,
-        string path,
-        DevelopmentTokenResponse token,
-        string organization)
+    private Task<HttpResponseMessage> SendAsync(string path, DevelopmentTokenResponse token)
     {
-        var request = new HttpRequestMessage(method, path);
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = EmptyBody() };
 
         request.Headers.Authorization = new AuthenticationHeaderValue(token.TokenType, token.AccessToken);
-        request.Headers.Add("X-Nebi-Active-Organization", organization);
-
-        if (method == HttpMethod.Put || method == HttpMethod.Post)
-        {
-            request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-        }
 
         return _environment.Client.SendAsync(request);
     }
 
-    private static async Task<string?> ReasonCodeAsync(HttpResponseMessage response)
-    {
-        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
-
-        return body.TryGetProperty("reasonCode", out var reasonCode) ? reasonCode.GetString() : null;
-    }
+    private static StringContent EmptyBody() => new("{}", Encoding.UTF8, "application/json");
 
     /// <summary>The token's payload, decoded without validating it: these tests read, not trust.</summary>
     private static JsonElement Claims(string accessToken)

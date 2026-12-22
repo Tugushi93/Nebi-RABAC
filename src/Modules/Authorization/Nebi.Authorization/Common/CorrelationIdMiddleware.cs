@@ -1,19 +1,25 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Nebi.Authorization.Common.Extensions;
 using Nebi.Authorization.Configuration;
 
-namespace Nebi.Authorization.Proxy.Middleware;
+namespace Nebi.Authorization.Common;
 
 /// <summary>
-/// Establishes the correlation identifier that ties together the proxy log, the authorization
-/// decision, the forwarded product request and the audit trail.
+/// Establishes the correlation identifier that ties a request to its log lines and, for an
+/// administrative change, to the audit record it produces.
 /// </summary>
 /// <remarks>
+/// <para>
+/// This used to live inside the proxy pipeline and write into a per-request proxy context. There
+/// is no proxy and no such context now, so it runs for the whole host instead: the decision
+/// endpoint, the Access Management API and the development endpoints all get the same treatment.
+/// </para>
+/// <para>
 /// An inbound identifier is accepted only if it is short and made of safe characters. Writing an
 /// arbitrary caller-supplied string into structured logs is a log injection vector, and an
 /// unbounded one is also a cheap way to bloat log storage.
+/// </para>
 /// </remarks>
 public sealed class CorrelationIdMiddleware
 {
@@ -33,10 +39,9 @@ public sealed class CorrelationIdMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        var correlationId = ResolveCorrelationId(context);
+        ArgumentNullException.ThrowIfNull(context);
 
-        var requestContext = context.GetProxyRequestContext();
-        requestContext.CorrelationId = correlationId;
+        var correlationId = ResolveCorrelationId(context);
 
         context.Response.Headers[_options.CorrelationIdHeaderName] = correlationId;
 

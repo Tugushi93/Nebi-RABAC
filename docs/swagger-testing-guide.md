@@ -1,274 +1,298 @@
-# Swagger manual testing guide
+# Manual testing guide
 
-Everything below runs against the real pipeline. Requests issued from the Swagger UI go through
-authentication, product / organization / permission resolution, the authorization decision and the
-YARP forwarder exactly as any other request does. There is no bypass and no stub endpoint.
+A walkthrough of the running application through Swagger, with the results recorded from an actual
+run. Nothing here is a stub: every call goes through the same pipeline, the same engine and the
+same store a product gateway would reach.
 
-**Swagger UI: http://localhost:5100/swagger**
+What is being tested is the **decision endpoint**, because that is Nebi's entire runtime surface
+for products. Nebi forwards nothing — a product's own gateway asks `POST /authz/decide` and
+enforces the answer — so the verdict on the wire is the whole observable behaviour.
+
+## Starting up
+
+```bash
+dotnet run --project src/Nebi.Api      # http://localhost:5100
+```
+
+One process. Open **http://localhost:5100/swagger**.
+
+```
+swagger   200
+openapi   200
+health    200
+```
+
+## Getting a token
+
+Only the **Access Management** API needs one. `POST /authz/decide` does not: it is called by a
+service, and the user it asks about is data in the body.
+
+Open **Development / Identity → `POST /dev/token`**, send `{ "userId": "user-keti" }`, copy the
+`accessToken`, and paste it into **Authorize**. From then on Swagger attaches
+`Authorization: Bearer …` to every Access Management operation.
+
+Without it:
+
+```
+POST /api/access-management/groups/list   →  401
+```
 
 ---
 
-## 1. Start the two processes
+## The six decision cases
 
-```bash
-# the destination product, so forwarded requests have somewhere to land
-dotnet run --project src/Nebi.DevProducts      # http://localhost:5400
+All six are **Authorization / Decisions → `POST /authz/decide`**. Paste each body in turn.
 
-# the application: Access Management, Authorization and the gateway
-dotnet run --project src/Nebi.Api              # http://localhost:5100
-```
+### 1 · Allowed permission
 
-Swagger is mapped only when `ASPNETCORE_ENVIRONMENT=Development`. In any other environment the UI
-and the document are not mapped at all, and the application refuses to start if it finds a
-development signing key configured.
-
-The same is true of the Development Identity module behind `/dev/users` and `/dev/token`, which
-additionally needs `DevelopmentIdentity:Enabled` — set in `appsettings.Development.json` — and
-answers only to a caller on loopback.
-
-## 2. Get a token
-
-Open **Development / Identity → `GET /dev/users`** first. It lists every user the access
-configuration holds, with each organization membership and whether a token would carry it:
+Nino is an HR Manager in `org-a`, scoped to Finance, and the target is a Finance employee.
 
 ```json
 {
-  "userId": "user-levan",
-  "displayName": "Levan Topuria",
-  "status": "Active",
-  "organizations": [
-    { "organizationId": "org-a", "membershipStatus": "Active",   "assertedByToken": true  },
-    { "organizationId": "org-b", "membershipStatus": "Disabled", "assertedByToken": false }
-  ]
+  "userId": "user-nino", "organizationId": "org-a",
+  "productId": "hr", "permissionKey": "hr.employee.update",
+  "correlationId": "case-1",
+  "target": { "type": "Person", "id": "emp-a-finance-1" }
 }
 ```
 
-Then **`POST /dev/token`**, Try it out, and send:
-
-```json
-{ "userId": "user-keti" }
 ```
+200  {"allowed":true,"reason":"allowed","correlationId":"case-1","via":["grant-a-hr-manager"]}
+```
+
+`via` names the grant the allow came through. One grant carried both the permission and the reach.
+
+### 2 · Missing permission
+
+Levan is an active member of `org-a` and holds nothing in CRM.
 
 ```json
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
-  "tokenType": "Bearer",
-  "expiresInSeconds": 3600,
-  "expiresAtUtc": "2026-12-21T15:05:13.93+00:00",
-  "organizations": [ "org-a" ]
+  "userId": "user-levan", "organizationId": "org-a",
+  "productId": "crm", "permissionKey": "crm.customer.list",
+  "correlationId": "case-2"
 }
 ```
 
-Copy `accessToken` into the green **Authorize** button at the top of the page. Every group below
-then sends it automatically.
-
-By curl:
-
-```bash
-TOKEN=$(curl -s -X POST http://localhost:5100/dev/token \
-  -H "Content-Type: application/json" \
-  -d '{"userId":"user-keti"}' | jq -r .accessToken)
+```
+200  {"allowed":false,"reason":"no_grant","correlationId":"case-2","via":[]}
 ```
 
-`userId` is the only thing the request carries. Claims, roles, permissions and organization
-memberships are read from the access configuration, never accepted from the caller — sending
-`"organizations": ["org-b"]` changes nothing, because there is no such input. `organizations` in
-the **response** is what the configuration says, shown so you know which value the
-`X-Nebi-Active-Organization` header will accept.
+A refusal is still a `200`: the question was answerable and the answer is no.
 
-This is not an authentication bypass. The token is an ordinary signed JWT and its issuer,
-audience, lifetime and signature are validated exactly as strictly as a real one; only the signing
-key differs. The module answers only in Development, only with `DevelopmentIdentity:Enabled` set,
-and only to a caller on loopback.
+### 3 · Invalid organization membership
 
-### Which seeded user to use
+Mariam belongs to `org-b` only. Membership is checked before any grant is looked at, so this is
+not a missing permission — it is a question that should not have been asked of `org-a`.
 
-| User | Holds | Use it for |
-|------|-------|-----------|
-| `user-keti` | Access Manager in `org-a` | every **Access Management** group |
-| `user-nino` | HR Manager in `org-a`, scoped to the **Finance** department; CRM Operator | **Proxy / Nebi HR**, and read-only CRM |
-| `user-dato` | CRM Administrator in `org-a` and `org-b` | **Proxy / Nebi CRM**, including writes |
-| `user-levan` | member of `org-a`, **no product access** | the "missing permission" cases |
-
-Product routes also need the **`X-Nebi-Active-Organization`** header, which Swagger shows as a
-parameter on every `Proxy / …` operation. Use `org-a`. Access Management routes do not need it —
-they carry the organization in the path.
-
----
-
-## 3. The seven scenarios
-
-Actual results, executed against a running pair.
-
-### 1 · Unauthenticated → 401
-
-Call `GET /hr/employees` **without** pressing Authorize.
-
-```bash
-curl -i http://localhost:5100/hr/employees
-```
-
-```
-401   reasonCode: unauthenticated
-```
-
-### 2 · Missing permission → 403
-
-Authorize as **`user-levan`**, then `GET /crm/customers`.
-
-```bash
-curl -i http://localhost:5100/crm/customers \
-  -H "Authorization: Bearer $LEVAN" -H "X-Nebi-Active-Organization: org-a"
-```
-
-```
-403   reasonCode: no_grant
-```
-
-Nothing reaches the product. The gateway stops the request before the forwarder.
-
-### 3 · Valid permission → forwarded
-
-Authorize as **`user-nino`**, then `GET /hr/employees`.
-
-```bash
-curl -i http://localhost:5100/hr/employees \
-  -H "Authorization: Bearer $NINO" -H "X-Nebi-Active-Organization: org-a"
-```
-
-```
-200   body: {"service":"Nebi.DevProducts","path":"/employees", … }
-```
-
-The `service` field proves the request actually reached the destination product rather than being
-answered by the gateway.
-
-### 4 · HR target outside scope → 403
-
-Still as `user-nino`. She is scoped to the **Finance** department; `emp-a-it-1` is in **IT**.
-
-```bash
-curl -i -X PUT http://localhost:5100/hr/employees/emp-a-it-1 \
-  -H "Authorization: Bearer $NINO" -H "X-Nebi-Active-Organization: org-a" \
-  -H "Content-Type: application/json" -d '{}'
-```
-
-```
-403   reasonCode: target_outside_scope
-```
-
-She holds `hr.employee.update`. Holding the key is not reach.
-
-### 5 · HR target inside scope → forwarded
-
-Same permission, a Finance employee.
-
-```bash
-curl -i -X PUT http://localhost:5100/hr/employees/emp-a-finance-1 \
-  -H "Authorization: Bearer $NINO" -H "X-Nebi-Active-Organization: org-a" \
-  -H "Content-Type: application/json" -d '{}'
-```
-
-```
-200   forwarded to Nebi.DevProducts
-```
-
-### 6 · Grant access through Access Management
-
-Authorize as **`user-keti`**. Every call is a POST under `/api/access-management`, and every one
-carries `"productId": "crm", "organizationId": "org-a"` in its body alongside the fields below.
-
-| Step | Swagger group | Call | Body adds | Result |
-|---|---|---|---|---|
-| create group | Groups | `groups/create` | `"name":"CRM Readers","groupId":"grp-demo-readers"` | `201` |
-| create role | Roles | `roles/create` | `"name":"CRM Reader","roleId":"role-demo-reader"` | `201` |
-| attach permission | Permissions | `permissions/attach-to-role` | `"roleId":"role-demo-reader","permissionKey":"crm.customer.list"` | `204` |
-| assign role | Assignments | `assignments/assign-role` | `"groupId":"grp-demo-readers","roleId":"role-demo-reader"` | `201` |
-| add the user | Group Memberships | `groups/add-member` | `"groupId":"grp-demo-readers","userId":"user-levan"` | `204` |
-
-Now repeat scenario 2 as `user-levan`:
-
-```
-200   forwarded to Nebi.DevProducts
-```
-
-The request that was refused a moment ago now reaches the product. Nothing was restarted and no
-cache was cleared — the next decision simply reads the committed configuration.
-
-### 7 · Revoke and verify
-
-| Step | Swagger group | Call | Result |
-|---|---|---|---|
-| remove the user | Group Memberships | `groups/remove-member` `{"productId":"crm","organizationId":"org-a","groupId":"grp-demo-readers","userId":"user-levan"}` | `204` |
-
-Repeat scenario 2 again:
-
-```
-403   reasonCode: no_grant
-```
-
-### Audit
-
-**Access Management / Audit → `POST /api/access-management/audit/list`** with
-`{"productId":"crm","organizationId":"org-a"}`, as `user-keti`.
-Every step above appears, newest first:
-
-```
-group.member.removed      UserGroup        grp-demo-readers
-group.member.added        UserGroup        grp-demo-readers
-grant.created             GroupRole        grant-74ed549d33bf
-role.permission.attached  RolePermission   role-demo-reader
-role.created              Role             role-demo-reader
-group.created             Group            grp-demo-readers
-```
-
-Each record carries the actor, product, organization, timestamp, correlation id and the previous
-and new values. The audit is written in the same commit as the change it records, so the two
-cannot diverge.
-
----
-
-## 4. Also worth trying
-
-**Organization isolation.** `user-giorgi` belongs to `org-a` and `org-b` but has HR groups only in
-`org-a`. Mint a token for him — it comes back with both organizations, because the configuration
-says he is in both — and call `GET /hr/employees` with `X-Nebi-Active-Organization: org-a`
-(→ `200`) and then `org-b` (→ `403 no_grant`). Membership is not permission.
-
-**A membership the token will not assert.** `user-levan` has a **disabled** `org-b` membership.
-`GET /dev/users` shows it with `assertedByToken: false`, and his token carries only `org-a`.
-Asking for `org-b` in the header is refused with `403 organization_not_a_member` — there is no
-request field that could have put it in the token.
-
-**Scope reconfiguration.** As `user-keti`, move the reach of Nino's grant:
-
-```
-POST /api/access-management/scopes/configure
+```json
 {
-  "productId": "hr",
+  "userId": "user-mariam", "organizationId": "org-a",
+  "productId": "hr", "permissionKey": "hr.employee.list",
+  "correlationId": "case-3"
+}
+```
+
+```
+200  {"allowed":false,"reason":"organization_not_a_member","correlationId":"case-3","via":[]}
+```
+
+### 4 · Target outside scope
+
+Same user, same permission and same grant as case 1 — only the target changes.
+
+```json
+{
+  "userId": "user-nino", "organizationId": "org-a",
+  "productId": "hr", "permissionKey": "hr.employee.update",
+  "correlationId": "case-4",
+  "target": { "type": "Person", "id": "emp-a-it-1" }
+}
+```
+
+```
+200  {"allowed":false,"reason":"target_outside_scope","correlationId":"case-4","via":["grant-a-hr-manager"]}
+```
+
+`via` is populated on a scope denial too: it names the grants that were considered, which is what
+tells an administrator *which* scope row to look at.
+
+### 5 · Missing scope configuration
+
+Zura holds `hr.employee.update` through a grant with no scope row at all, and reaches the IT
+department through a different grant that cannot update. Both facts are true, and together they
+are not a permission anyone granted him.
+
+```json
+{
+  "userId": "user-zura", "organizationId": "org-a",
+  "productId": "hr", "permissionKey": "hr.employee.update",
+  "correlationId": "case-5",
+  "target": { "type": "Person", "id": "emp-a-it-1" }
+}
+```
+
+```
+200  {"allowed":false,"reason":"no_scope_row","correlationId":"case-5","via":["grant-a-hr-manager-unscoped"]}
+```
+
+`no_scope_row` rather than `target_outside_scope`: the grant that carries the key has no reach
+configured, which is a configuration gap and not a denial about this particular employee.
+
+### 6 · Standard RBAC
+
+CRM is a `StandardRbac` product and `crm.customer.create` declares no scope dimension, so the
+request carries no target and no scope row is consulted.
+
+```json
+{
+  "userId": "user-dato", "organizationId": "org-a",
+  "productId": "crm", "permissionKey": "crm.customer.create",
+  "correlationId": "case-6"
+}
+```
+
+```
+200  {"allowed":true,"reason":"allowed","correlationId":"case-6","via":["grant-a-crm-admin"]}
+```
+
+### A malformed request is not a verdict
+
+```json
+{ "userId": "user-nino" }
+```
+
+```
+400  Incomplete decision request.
+     userId, organizationId, productId and permissionKey are all required.
+```
+
+Deliberately not `allowed: false`. A gateway must not mistake "I could not ask" for "no".
+
+---
+
+## Granting and revoking, end to end
+
+Bidzina is an active member of `org-a` and in no group at all.
+
+**Before** — `POST /authz/decide`:
+
+```json
+{ "userId": "user-bidzina", "organizationId": "org-a",
+  "productId": "crm", "permissionKey": "crm.customer.list" }
+```
+
+```
+200  {"allowed":false,"reason":"no_grant","via":[]}
+```
+
+**Grant** — **Access Management / Group Memberships → `POST /groups/add-member`**, as `user-keti`:
+
+```json
+{ "productId": "crm", "organizationId": "org-a",
+  "groupId": "grp-a-crm-operators", "userId": "user-bidzina" }
+```
+
+```
+204
+```
+
+**After** — the same decision request, unchanged:
+
+```
+200  {"allowed":true,"reason":"allowed","via":["grant-a-crm-operator"]}
+```
+
+No token was reissued and nothing was refreshed. Access is not in the token: it is in the
+configuration, and the next decision reads the configuration. Sending `/groups/remove-member` with
+the same body returns the decision to `no_grant` just as immediately.
+
+**Audit** — **Access Management / Audit → `POST /audit/list`** with
+`{ "productId": "crm", "organizationId": "org-a", "take": 1 }`:
+
+```json
+[{
+  "auditId": "audit-000002",
+  "actorId": "user-keti",
+  "productId": "crm",
   "organizationId": "org-a",
-  "grantId": "grant-a-hr-manager",
-  "scopes": [ { "kind": "Department", "value": "dept-a-it" } ]
-}
+  "action": "group.member.added",
+  "entityType": "UserGroup",
+  "entityId": "grp-a-crm-operators",
+  "timestampUtc": "2026-12-22T16:07:21.3192407+00:00",
+  "correlationId": "0HNR08MDMCC0C:00000001",
+  "previousValue": null,
+  "newValue": "user-bidzina"
+}]
 ```
 
-Scenarios 4 and 5 then swap results: the IT employee is forwarded and the Finance employee is
-refused.
-
-**A disabled user.** `user-ana` holds a complete, correctly scoped HR Manager grant and is still
-refused with `user_disabled`, because status is checked before grants.
-
-**The internal decision API.** `Authorization / Decisions → POST /authz/decide` is the contract the
-gateway uses. It is a service-to-service endpoint, not a user-facing one: it takes a user
-identifier as data, so anything able to call it can ask what any user may do. The
-`X-Nebi-Service-Token` header is documented on the operation; it is unset in development so the
-application runs without setup, and a deployed environment must set
-`AuthorizationApi:RequiredServiceToken` **and** restrict the endpoint to the gateway at the network
-level. The gateway itself does not call it over HTTP — it reaches the engine in process.
+`actorId` is `user-keti` because that is who the token said was asking. No request body named an
+actor, and none could have.
 
 ---
 
-## 5. Resetting
+## Correlation
 
-The store is in memory. Restart `Nebi.Api` and the seeded configuration is back at revision 1,
-with every change from this guide gone.
+Send a decision request with a `X-Correlation-Id` header:
+
+```
+X-Correlation-Id: manual-check-1
+```
+
+The response carries it back:
+
+```
+X-Correlation-Id: manual-check-1
+```
+
+An inbound identifier is validated before it is used — bounded length, and letters, digits, `-`,
+`_`, `:` and `.` only — and replaced rather than truncated if it fails. When none arrives, the
+request's own trace identifier is used.
+
+The body-level `correlationId` field is separate and simpler: it is echoed back verbatim, so a
+gateway can match a verdict to the request it asked about without parsing headers.
+
+Every decision writes one structured log line:
+
+```json
+{
+  "LogLevel": "Information",
+  "Category": "Nebi.Authorization.Endpoints.Decide",
+  "Message": "Decision True for user user-nino in org-a/hr on hr.employee.update (target Person:emp-a-finance-1). Reason: allowed. Via: grant-a-hr-manager. CorrelationId: case-1.",
+  "State": {
+    "Allowed": true, "UserId": "user-nino", "OrganizationId": "org-a",
+    "ProductId": "hr", "PermissionKey": "hr.employee.update",
+    "TargetType": "Person", "TargetId": "emp-a-finance-1",
+    "Reason": "allowed", "Via": "grant-a-hr-manager", "CorrelationId": "case-1"
+  }
+}
+```
+
+Every field is a named property, not an interpolated string, so a log pipeline can query "every
+`target_outside_scope` on `hr.employee.update` in `org-a`" without parsing prose.
+
+---
+
+## What is no longer here
+
+Earlier versions of this guide walked through forwarding: start a destination product on `:5400`,
+send `GET /hr/employees` through Nebi, and check what arrived. None of that exists now. Nebi does
+not route product traffic, there is no `X-Nebi-Active-Organization` header, no `Proxy / …` Swagger
+groups and no destination stub.
+
+A request to a product path is simply unmatched:
+
+```
+GET /hr/employees   →  404
+```
+
+The equivalent test is now the product gateway's: it asks `POST /authz/decide` and enforces the
+answer. Cases 1 to 6 above are exactly the questions it asks.
+
+## A note on the service credential
+
+`POST /authz/decide` is documented as anonymous and is anonymous — it carries no user identity by
+design. What restricts it is `AuthorizationApi:RequiredServiceToken`, presented in
+`X-Nebi-Service-Token`. It is **unset in development**, which is why every call above worked
+without one. Set it in every deployed environment, and restrict the endpoint to the product
+gateways at the network level as well: anything able to call it can ask what any user may do.

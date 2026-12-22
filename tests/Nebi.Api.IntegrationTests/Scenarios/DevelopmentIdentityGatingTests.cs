@@ -34,11 +34,11 @@ public class DevelopmentIdentityGatingTests : IAsyncLifetime
     {
         // This environment is IntegrationTest, which is the point: the routes are not refused,
         // they are absent.
-        var get = await _environment.Proxy.GetAsync(path);
+        var get = await _environment.Admin.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
 
-        var post = await _environment.Proxy.PostAsJsonAsync(path, new { userId = "user-nino" });
+        var post = await _environment.Admin.PostAsJsonAsync(path, new { userId = "user-nino" });
 
         Assert.Equal(HttpStatusCode.NotFound, post.StatusCode);
     }

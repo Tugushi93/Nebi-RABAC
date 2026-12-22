@@ -15,14 +15,19 @@ namespace Nebi.Api.IntegrationTests.Scenarios;
 /// <para>
 /// This runs on the Development host, with the real JWT bearer handler and no test authentication
 /// scheme, because the claim being made is specifically about tokens. One token is issued at the
-/// start and the same string is sent for every request in the test: nothing is reissued, nothing
-/// is refreshed, and the caller never signs in again.
+/// start and the same string is sent for every administrative request in the test: nothing is
+/// reissued, nothing is refreshed, and the caller never signs in again.
 /// </para>
 /// <para>
 /// That works because a token says who the caller is and the configuration says what they may do.
 /// Access is not in the token, so granting and revoking it does not need a new one. A model that
 /// put permissions in claims would have to wait out the token's lifetime before a revocation took
 /// effect, which is exactly the property this test exists to pin down.
+/// </para>
+/// <para>
+/// What a product does with the answer is the product's business: its own gateway exchanges the
+/// caller's token for a user identifier, asks <c>POST /authz/decide</c>, and enforces the verdict.
+/// Here the decision endpoint is asked directly, which is the same question the gateway asks.
 /// </para>
 /// </remarks>
 public class GroupMembershipTakesEffectTests : IAsyncLifetime
@@ -49,11 +54,10 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
     public async Task Access_is_refused_then_granted_then_refused_again_on_one_unchanged_token()
     {
         // 1. Bidzina is an active member of org-a and in no group at all, so he holds nothing.
-        var before = await CallCrmAsync();
+        var before = await DecideForBidzinaAsync();
 
-        Assert.Equal(HttpStatusCode.Forbidden, before.StatusCode);
-        Assert.Equal("no_grant", await ReasonCodeAsync(before));
-        Assert.False(_environment.Forwarded);
+        Assert.False(before.Allowed);
+        Assert.Equal("no_grant", before.Reason);
 
         // 2. An administrator puts him in a group that carries crm.customer.list.
         var added = await AdminAsync(
@@ -62,11 +66,11 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
 
-        // 3. The same token, not reissued, now reaches the product.
-        var after = await CallCrmAsync();
+        // 3. The same token, not reissued, now belongs to someone the engine allows.
+        var after = await DecideForBidzinaAsync();
 
-        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
-        Assert.Contains("/customers", _environment.ForwardedPaths);
+        Assert.True(after.Allowed);
+        Assert.Equal("allowed", after.Reason);
 
         // 4. Removing the membership refuses it again, just as immediately. An unexpired token
         //    does not keep revoked access alive.
@@ -76,10 +80,10 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
 
-        var afterRemoval = await CallCrmAsync();
+        var afterRemoval = await DecideForBidzinaAsync();
 
-        Assert.Equal(HttpStatusCode.Forbidden, afterRemoval.StatusCode);
-        Assert.Equal("no_grant", await ReasonCodeAsync(afterRemoval));
+        Assert.False(afterRemoval.Allowed);
+        Assert.Equal("no_grant", afterRemoval.Reason);
     }
 
     [Fact]
@@ -95,15 +99,6 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
         Assert.DoesNotContain(CrmOperators, ClaimsOf(_bidzina), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task A_denied_request_never_reaches_the_product_before_the_grant()
-    {
-        var response = await CallCrmAsync();
-
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Empty(_environment.ForwardedPaths);
-    }
-
     // ---- helpers ---------------------------------------------------------------------------------
 
     private async Task<string> TokenFor(string userId)
@@ -115,14 +110,24 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
         return (await response.Content.ReadFromJsonAsync<DevelopmentTokenResponse>())!.AccessToken;
     }
 
-    private Task<HttpResponseMessage> CallCrmAsync()
+    /// <summary>The question the CRM gateway would ask on Bidzina's behalf.</summary>
+    private async Task<(bool Allowed, string Reason)> DecideForBidzinaAsync()
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/crm/customers");
+        var response = await _environment.Client.PostAsJsonAsync(
+            "/authz/decide",
+            new
+            {
+                userId = "user-bidzina",
+                organizationId = "org-a",
+                productId = "crm",
+                permissionKey = "crm.customer.list"
+            });
 
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _bidzina);
-        request.Headers.Add("X-Nebi-Active-Organization", "org-a");
+        response.EnsureSuccessStatusCode();
 
-        return _environment.Client.SendAsync(request);
+        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+
+        return (body.GetProperty("allowed").GetBoolean(), body.GetProperty("reason").GetString()!);
     }
 
     private Task<HttpResponseMessage> AdminAsync(string path, object content)
@@ -134,13 +139,6 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
         request.Content = JsonContent.Create(content);
 
         return _environment.Client.SendAsync(request);
-    }
-
-    private static async Task<string?> ReasonCodeAsync(HttpResponseMessage response)
-    {
-        var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
-
-        return body.TryGetProperty("reasonCode", out var reasonCode) ? reasonCode.GetString() : null;
     }
 
     /// <summary>The token's payload, decoded without validating it: this reads, it does not trust.</summary>

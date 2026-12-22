@@ -1,17 +1,14 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Nebi.AccessManagement.Core.PublicContracts;
 using Nebi.AccessManagement.Core;
+using Nebi.AccessManagement.Core.PublicContracts;
 using Nebi.AccessManagement.Infrastructure;
 using Nebi.AccessManagement.Presentation;
 using Nebi.Api.Authentication;
 using Nebi.Api.Development;
-using Nebi.Api.Gateway;
 using Nebi.Api.OpenApi;
-using Nebi.Api.Startup;
+using Nebi.Authorization;
 using Nebi.Authorization.DataAccess;
 using Nebi.Authorization.Endpoints;
-using Nebi.Authorization.Proxy;
-using Nebi.Authorization;
 
 namespace Nebi.Api;
 
@@ -20,23 +17,23 @@ namespace Nebi.Api;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Three modules run in this one process.
+/// Two modules run in this one process.
 /// </para>
 /// <list type="bullet">
 /// <item><b>AccessManagement</b> is the control plane. It owns access configuration.</item>
-/// <item><b>Authorization</b> is the data plane. It evaluates that configuration.</item>
-/// <item><b>Authorization Proxy</b> is the gateway. It authenticates the caller, resolves product,
-/// organization and permission, asks for a decision and forwards through YARP.</item>
+/// <item><b>Authorization</b> is the data plane. It evaluates that configuration and answers
+/// <c>POST /authz/decide</c>.</item>
 /// </list>
 /// <para>
-/// They are module boundaries, not service boundaries. The proxy obtains decisions through
-/// <see cref="IAuthorizationDecisionProvider"/>, which this host implements as a direct call into
-/// the Authorization module: no loopback HTTP, no second copy of the configuration, no network
-/// failure mode between two halves of the same process.
+/// This host does not route or forward product traffic. Each Nebi product runs its own gateway
+/// with its own authorization middleware, which calls the decision endpoint over HTTP and
+/// enforces the answer itself. What used to be a reverse proxy in front of the products is now
+/// a decision service beside them.
 /// </para>
 /// <para>
-/// This is the only project that references all three. Each module registers its own internals
-/// through one entry point, so the host wires modules rather than reaching into them.
+/// They are module boundaries, not service boundaries: AccessManagement writes the configuration
+/// and Authorization reads it through the module's public read contract, in process. This is the
+/// only project that references both, so the host wires modules rather than reaching into them.
 /// </para>
 /// </remarks>
 public static class NebiApiHost
@@ -47,16 +44,6 @@ public static class NebiApiHost
         AccessConfigurationTables? initialConfiguration = null)
     {
         var builder = WebApplication.CreateBuilder(options);
-
-        // Proxy deployment configuration. Loaded once; reloadOnChange stays off so two requests a
-        // second apart cannot be judged by different rules. Environment overlays come last.
-        builder.Configuration
-            .AddJsonFile("products.json", optional: false, reloadOnChange: false)
-            .AddJsonFile("reverseproxy.json", optional: false, reloadOnChange: false)
-            .AddJsonFile("permissions.json", optional: false, reloadOnChange: false)
-            .AddJsonFile($"products.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: false)
-            .AddJsonFile($"reverseproxy.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: false)
-            .AddJsonFile($"permissions.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: false);
 
         builder.Logging.ClearProviders();
         builder.Logging.AddJsonConsole(console =>
@@ -70,10 +57,7 @@ public static class NebiApiHost
         builder.Services.AddAccessManagementInfrastructure(builder.Configuration, initialConfiguration);
         builder.Services.AddNebiAuthorizationCore();
         builder.Services.AddAuthorizationInfrastructure();
-        builder.Services.AddNebiAuthorizationProxy(builder.Configuration);
-
-        // The proxy asks; the Authorization module answers; the host introduces them.
-        builder.Services.AddScoped<IAuthorizationDecisionProvider, InProcessAuthorizationDecisionProvider>();
+        builder.Services.AddNebiAuthorization(builder.Configuration);
 
         builder.Services.Configure<AuthorizationEndpointOptions>(
             builder.Configuration.GetSection(AuthorizationEndpointOptions.SectionName));
@@ -92,17 +76,19 @@ public static class NebiApiHost
         // ---- pipeline -------------------------------------------------------------------------
         app.UseExceptionHandler();
 
+        // Before routing, so every request carries an identifier: the decision endpoint, the
+        // Access Management API and the development endpoints alike.
+        app.UseNebiCorrelationId();
+
         if (app.Environment.IsDevelopment())
         {
-            // Before routing: the Swagger UI assets are served by middleware, so anything after
-            // the not-found contract would be answered 404 by it first.
+            // Before routing: the Swagger UI assets are served by middleware.
             app.UseNebiSwaggerUi();
         }
 
         app.UseRouting();
         app.UseAuthentication();
         app.UseAuthorization();
-
 
         // ---- endpoints ------------------------------------------------------------------------
         app.MapAccessManagementEndpoints();
@@ -112,28 +98,6 @@ public static class NebiApiHost
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
         app.MapHealthChecks("/health/ready").AllowAnonymous();
-
-        // Last: the proxy routes are catch-alls under each product prefix, and every proxy
-        // middleware lives inside this pipeline rather than at application level.
-        app.MapNebiReverseProxy();
-
-        // Last of all: matched by nothing else, so it cannot shadow a mapped endpoint or a proxy
-        // route, and has no forwarder behind it.
-        app.MapNebiNotFoundContract();
-
-        return app;
-    }
-
-    /// <summary>
-    /// Validates the deployment and reports where the product catalog and the proxy routing
-    /// configuration disagree. Called by the entry point before the server starts listening.
-    /// </summary>
-    public static WebApplication ValidateAndReport(this WebApplication app)
-    {
-        ArgumentNullException.ThrowIfNull(app);
-
-        app.ValidateNebiConfiguration();
-        ProxyAlignmentReporter.Report(app.Services, app.Logger);
 
         return app;
     }

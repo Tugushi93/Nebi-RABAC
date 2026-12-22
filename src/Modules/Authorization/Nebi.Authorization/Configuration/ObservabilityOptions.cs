@@ -5,8 +5,8 @@ namespace Nebi.Authorization.Configuration;
 /// </summary>
 /// <remarks>
 /// The tracing and metrics members are gone with the components that read them. What remains is
-/// the correlation identifier, which is not telemetry: it is part of the error contract and is
-/// forwarded to the destination product.
+/// the correlation identifier, which is not telemetry: it ties one decision to the request a
+/// product gateway asked it about, and is echoed back on the response.
 /// </remarks>
 public sealed class ObservabilityOptions
 {

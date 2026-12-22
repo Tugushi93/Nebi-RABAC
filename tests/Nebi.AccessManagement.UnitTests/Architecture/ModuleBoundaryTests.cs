@@ -1,6 +1,4 @@
 using Nebi.Authorization.Features.Decide;
-using Nebi.Authorization.Proxy;
-using Nebi.Authorization.Proxy.Middleware;
 using System.Reflection;
 using Nebi.AccessManagement.Core.Domain.Entities;
 using Nebi.AccessManagement.Core.PublicContracts;
@@ -26,17 +24,17 @@ public class ModuleBoundaryTests
     [Fact]
     public void There_are_two_modules_and_Authorization_is_one_assembly()
     {
-        // The evaluation engine, the gateway pipeline and the forwarder ship as one library. The
-        // four-project split existed when the gateway was a separate service.
+        // The evaluation engine and the endpoint that exposes it ship as one library. Routing and
+        // forwarding were removed when each product took on its own gateway.
         Assert.Equal("Nebi.Authorization", Authorization.GetName().Name);
 
         Assert.Equal(
             Authorization,
-            typeof(global::Nebi.Authorization.Proxy.AuthorizationHandler).Assembly);
+            typeof(global::Nebi.Authorization.Features.Decide.DecideHandler).Assembly);
 
         Assert.Equal(
             Authorization,
-            typeof(global::Nebi.Authorization.Proxy.Middleware.ProxyAuthorizationMiddleware).Assembly);
+            typeof(global::Nebi.Authorization.Endpoints.AuthorizationEndpoints).Assembly);
     }
 
     [Fact]

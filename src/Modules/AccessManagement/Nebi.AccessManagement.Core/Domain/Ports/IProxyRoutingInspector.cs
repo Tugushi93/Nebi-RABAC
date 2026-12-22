@@ -1,25 +1,24 @@
 namespace Nebi.AccessManagement.Core.Domain.Ports;
 
 /// <summary>
-/// Tells whether the Authorization Proxy is configured to route a product.
+/// Tells whether a product has a gateway in front of it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Registering a product in the access catalog does not make it reachable. The proxy decides what
-/// it routes from its own deployment configuration: trusted route metadata in reverseproxy.json
-/// and an endpoint permission manifest. Those are deliberately not writable from here, because an
-/// administrative API that could open a gateway route would be an administrative API that could
-/// expose a product.
+/// Registering a product in the access catalog does not make it reachable. Nebi routes nothing:
+/// each product runs its own gateway, and whether one exists is deployment configuration that is
+/// deliberately not writable from here. An administrative API that could open a gateway route
+/// would be an administrative API that could expose a product.
 /// </para>
 /// <para>
-/// This port exists so the catalog can say which products are actually routable, and so startup
-/// can report a product that is configured on one side and not the other.
+/// This port exists only so the catalog can report <c>ProductResponse.Routable</c>, which is part
+/// of the Access Management contract. Nothing in the decision path consults it.
 /// </para>
 /// </remarks>
 public interface IProxyRoutingInspector
 {
     bool IsRoutable(string productId);
 
-    /// <summary>The products the proxy is configured to route.</summary>
+    /// <summary>The products a gateway is configured for.</summary>
     IReadOnlyCollection<string> RoutableProducts { get; }
 }

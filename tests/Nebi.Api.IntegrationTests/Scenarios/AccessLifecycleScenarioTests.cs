@@ -1,16 +1,16 @@
 using System.Net;
-using System.Text;
 using Nebi.Api.IntegrationTests.Infrastructure;
 
 namespace Nebi.Api.IntegrationTests.Scenarios;
 
 /// <summary>
 /// The scenarios from the phase brief, each driven through the real Access Management API, the
-/// real engine, the real proxy and the real YARP forwarder.
+/// real engine and the real decision endpoint.
 /// </summary>
 /// <remarks>
-/// Forwarding is never asserted from a status code alone. The destination records what arrives,
-/// so "was it forwarded" is answered by whether the request got there.
+/// A scenario is a configuration change followed by the question a product gateway would ask:
+/// <c>POST /authz/decide</c>. Nebi does not forward product traffic, so the verdict on the wire
+/// is the whole observable effect of a change — which is what each of these asserts.
 /// </remarks>
 public class AccessLifecycleScenarioTests : IAsyncLifetime
 {
@@ -23,14 +23,13 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     // ---- Scenario A: grant access ---------------------------------------------------------------
 
     [Fact]
-    public async Task A_granting_access_turns_a_refused_request_into_a_forwarded_one()
+    public async Task A_granting_access_turns_a_refusal_into_an_allow()
     {
-        // 1 and 2. Levan has no CRM access, so the proxy refuses and forwards nothing.
-        var before = await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Get, "/crm/customers", "user-levan"));
+        // 1 and 2. Levan has no CRM access, so the engine holds nothing to allow him with.
+        var before = await ListCustomers("user-levan");
 
-        Assert.Equal(HttpStatusCode.Forbidden, before.StatusCode);
-        Assert.False(_environment.Forwarded);
+        Assert.False(before.Allowed);
+        Assert.Equal("no_grant", before.Reason);
 
         // 3 to 5. The Access Manager builds the access out of ordinary parts.
         await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
@@ -53,78 +52,64 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
             "/groups/add-member",
             new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-readers", userId = "user-levan" })));
 
-        // 6 to 8. The same request now reaches the product.
-        var after = await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Get, "/crm/customers", "user-levan"));
+        // 6 to 8. The same question now gets a different answer, with no second sign-in anywhere.
+        var after = await ListCustomers("user-levan");
 
-        Assert.Equal(HttpStatusCode.OK, after.StatusCode);
-        Assert.Contains("/customers", _environment.ForwardedPaths);
+        Assert.True(after.Allowed);
+        Assert.Equal("allowed", after.Reason);
     }
 
     // ---- Scenario B: revoke access ----------------------------------------------------------------
 
     [Fact]
-    public async Task B_revoking_a_membership_stops_the_request_reaching_the_product()
+    public async Task B_revoking_a_membership_turns_the_allow_back_into_a_refusal()
     {
-        // 1 and 2. Nino is a CRM Operator and her request is forwarded.
-        var before = await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Get, "/crm/customers", "user-nino"));
+        // 1 and 2. Nino is a CRM Operator, so she is allowed.
+        var before = await ListCustomers("user-nino");
 
-        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
-        Assert.True(_environment.Forwarded);
+        Assert.True(before.Allowed);
 
         // 3. The Access Manager removes her from the group.
         await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
             "/groups/remove-member",
             new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-operators", userId = "user-nino" })));
 
-        _environment.ClearForwarded();
+        // 4 to 6. The next decision refuses her, and says why.
+        var after = await ListCustomers("user-nino");
 
-        // 4 to 6. The same request is refused, and nothing reaches the product.
-        var after = await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Get, "/crm/customers", "user-nino"));
-
-        Assert.Equal(HttpStatusCode.Forbidden, after.StatusCode);
-        Assert.False(_environment.Forwarded);
+        Assert.False(after.Allowed);
+        Assert.Equal("no_grant", after.Reason);
     }
 
     [Fact]
     public async Task B_revoking_a_role_assignment_has_the_same_effect()
     {
-        Assert.Equal(HttpStatusCode.OK, (await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Post, "/crm/customers", "user-dato",
-                content: new StringContent("{}", Encoding.UTF8, "application/json")))).StatusCode);
+        var before = await _environment.DecideAsync("user-dato", "org-a", "crm", "crm.customer.create");
+
+        Assert.True(before.Allowed);
 
         await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
             "/assignments/remove-role",
             new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-admins", roleId = "role-crm-administrator" })));
 
-        _environment.ClearForwarded();
+        var after = await _environment.DecideAsync("user-dato", "org-a", "crm", "crm.customer.create");
 
-        var after = await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Post, "/crm/customers", "user-dato",
-                content: new StringContent("{}", Encoding.UTF8, "application/json")));
-
-        Assert.Equal(HttpStatusCode.Forbidden, after.StatusCode);
-        Assert.False(_environment.Forwarded);
+        Assert.False(after.Allowed);
+        Assert.Equal("no_grant", after.Reason);
     }
 
     // ---- Scenario C: HR scope ----------------------------------------------------------------------
 
     [Fact]
-    public async Task C_changing_the_scope_of_a_grant_changes_what_the_product_receives()
+    public async Task C_changing_the_scope_of_a_grant_changes_the_decision()
     {
         // 1 to 4. Nino reaches Finance. The IT employee is refused.
-        var finance = await _environment.Proxy.SendAsync(Update("emp-a-finance-1"));
-        Assert.Equal(HttpStatusCode.OK, finance.StatusCode);
-        Assert.Contains("/employees/emp-a-finance-1", _environment.ForwardedPaths);
+        Assert.True((await Update("emp-a-finance-1")).Allowed);
 
-        _environment.ClearForwarded();
+        var it = await Update("emp-a-it-1");
 
-        var it = await _environment.Proxy.SendAsync(Update("emp-a-it-1"));
-        Assert.Equal(HttpStatusCode.Forbidden, it.StatusCode);
-        Assert.Equal("target_outside_scope", await ReasonCode(it));
-        Assert.False(_environment.Forwarded);
+        Assert.False(it.Allowed);
+        Assert.Equal("target_outside_scope", it.Reason);
 
         // 5. The Access Manager moves the reach to IT.
         await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
@@ -137,14 +122,13 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
                 scopes = new[] { new { kind = "DirectoryGroup", value = "dg-a-it" } }
             })));
 
-        _environment.ClearForwarded();
-
         // 6. Decisions follow the new configuration, in both directions.
-        Assert.Equal(HttpStatusCode.OK, (await _environment.Proxy.SendAsync(Update("emp-a-it-1"))).StatusCode);
-        Assert.Contains("/employees/emp-a-it-1", _environment.ForwardedPaths);
+        Assert.True((await Update("emp-a-it-1")).Allowed);
 
-        var nowRefused = await _environment.Proxy.SendAsync(Update("emp-a-finance-1"));
-        Assert.Equal(HttpStatusCode.Forbidden, nowRefused.StatusCode);
+        var nowRefused = await Update("emp-a-finance-1");
+
+        Assert.False(nowRefused.Allowed);
+        Assert.Equal("target_outside_scope", nowRefused.Reason);
     }
 
     [Fact]
@@ -154,19 +138,15 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
             "/scopes/remove",
             new { productId = "hr", organizationId = "org-a", grantId = "grant-a-hr-manager" })));
 
-        _environment.ClearForwarded();
+        var refused = await Update("emp-a-finance-1");
 
-        var refused = await _environment.Proxy.SendAsync(Update("emp-a-finance-1"));
-
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.Equal("no_scope_row", await ReasonCode(refused));
-        Assert.False(_environment.Forwarded);
+        Assert.False(refused.Allowed);
+        Assert.Equal("no_scope_row", refused.Reason);
 
         // A non-scoped permission of the same role is unaffected: it never consulted scope.
-        var list = await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Get, "/hr/employees", "user-nino"));
+        var list = await _environment.DecideAsync("user-nino", "org-a", "hr", "hr.employee.list");
 
-        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.True(list.Allowed);
     }
 
     // ---- Scenario D: organization isolation -----------------------------------------------------------
@@ -174,20 +154,16 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     [Fact]
     public async Task D_access_in_one_organization_is_not_access_in_another()
     {
-        // Giorgi belongs to both organizations and has HR groups only in org-a.
-        var inOrgA = await _environment.Proxy.SendAsync(_environment.ProductRequest(
-            HttpMethod.Get, "/hr/employees", "user-giorgi", "org-a", "org-a,org-b"));
+        // Giorgi belongs to both organizations and has HR groups only in org-a. The organization
+        // is part of the question, so the same user and permission answer differently.
+        var inOrgA = await _environment.DecideAsync("user-giorgi", "org-a", "hr", "hr.employee.list");
 
-        Assert.Equal(HttpStatusCode.OK, inOrgA.StatusCode);
+        Assert.True(inOrgA.Allowed);
 
-        _environment.ClearForwarded();
+        var inOrgB = await _environment.DecideAsync("user-giorgi", "org-b", "hr", "hr.employee.list");
 
-        var inOrgB = await _environment.Proxy.SendAsync(_environment.ProductRequest(
-            HttpMethod.Get, "/hr/employees", "user-giorgi", "org-b", "org-a,org-b"));
-
-        Assert.Equal(HttpStatusCode.Forbidden, inOrgB.StatusCode);
-        Assert.Equal("no_grant", await ReasonCode(inOrgB));
-        Assert.False(_environment.Forwarded);
+        Assert.False(inOrgB.Allowed);
+        Assert.Equal("no_grant", inOrgB.Reason);
     }
 
     [Fact]
@@ -240,6 +216,12 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
 
         var chatPayload = await _environment.ReadJsonAsync(chatAccess);
         Assert.Empty(chatPayload.GetProperty("permissionKeys").EnumerateArray());
+
+        // The same isolation on the decision side: the product is part of the question.
+        var chatDecision = await _environment.DecideAsync("user-nino", "org-a", "chat", "chat.message.send");
+
+        Assert.False(chatDecision.Allowed);
+        Assert.Equal("no_grant", chatDecision.Reason);
     }
 
     [Fact]
@@ -275,13 +257,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         Assert.Equal("org-a", entry.GetProperty("organizationId").GetString());
         Assert.Equal("user-nino", entry.GetProperty("previousValue").GetString());
 
-        _environment.ClearForwarded();
+        var refused = await ListCustomers("user-nino");
 
-        var refused = await _environment.Proxy.SendAsync(
-            _environment.ProductRequest(HttpMethod.Get, "/crm/customers", "user-nino"));
-
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.False(_environment.Forwarded);
+        Assert.False(refused.Allowed);
+        Assert.Equal("no_grant", refused.Reason);
     }
 
     [Fact]
@@ -297,15 +276,11 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
 
     // ---- helpers -----------------------------------------------------------------------------------------
 
-    private HttpRequestMessage Update(string employeeId)
-        => _environment.ProductRequest(
-            HttpMethod.Put,
-            "/hr/employees/" + employeeId,
-            "user-nino",
-            content: new StringContent("""{"title":"Changed"}""", Encoding.UTF8, "application/json"));
+    private Task<DecisionAnswer> ListCustomers(string user)
+        => _environment.DecideAsync(user, "org-a", "crm", "crm.customer.list");
 
-    private async Task<string?> ReasonCode(HttpResponseMessage response)
-        => (await _environment.ReadJsonAsync(response)).GetProperty("reasonCode").GetString();
+    private Task<DecisionAnswer> Update(string employeeId)
+        => _environment.DecideAsync("user-nino", "org-a", "hr", "hr.employee.update", "Person", employeeId);
 
     private static async Task AssertSucceeds(Task<HttpResponseMessage> call)
     {

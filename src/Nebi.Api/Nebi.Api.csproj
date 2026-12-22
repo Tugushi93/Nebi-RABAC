@@ -27,18 +27,6 @@
     <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Infrastructure\Nebi.AccessManagement.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Presentation\Nebi.AccessManagement.Presentation.csproj" />
     <ProjectReference Include="..\Modules\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
-    
-  </ItemGroup>
-
-  <!--
-    Proxy deployment configuration. It belongs to the deployable, not to the proxy library: the
-    library is the code that reads it, this project is the thing that ships it.
-  -->
-  <ItemGroup>
-    <Content Update="products.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Update="reverseproxy.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Update="permissions.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Update="reverseproxy.Development.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

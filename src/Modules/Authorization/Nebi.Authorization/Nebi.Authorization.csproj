@@ -5,22 +5,18 @@
   </PropertyGroup>
 
   <!--
-    One class library for the whole Authorization module: the evaluation engine, the gateway
-    pipeline that asks it, and the YARP forwarding the gateway performs when it allows. They were
-    four projects when the gateway was a separate service; inside one deployable the split bought
-    nothing but assembly boundaries to keep in step.
+    The Authorization module: the evaluation engine and the HTTP endpoint that exposes it.
+    It answers POST /authz/decide and does nothing else. Routing and forwarding were removed
+    when each product took on its own gateway; this is now a decision service.
   -->
   <ItemGroup>
     <InternalsVisibleTo Include="Nebi.Authorization.UnitTests" />
-    <InternalsVisibleTo Include="Nebi.Authorization.Proxy.UnitTests" />
-    <InternalsVisibleTo Include="Nebi.Authorization.Proxy.IntegrationTests" />
     <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
     <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Yarp.ReverseProxy" />
   </ItemGroup>
 
   <!-- Reads access configuration through the AccessManagement public read contract. -->

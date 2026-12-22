@@ -1,14 +1,10 @@
-using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Nebi.Api;
-using Nebi.Authorization;
 
 namespace Nebi.Api.IntegrationTests.Infrastructure;
 
@@ -36,23 +32,15 @@ public sealed class DevelopmentIdentityTestEnvironment : IAsyncLifetime
 
     public const string Issuer = "https://localhost/nebi-test-identity";
 
-    public const string Audience = "nebi.authorization.proxy";
+    public const string Audience = "nebi.access-control";
 
-    private WebApplication _upstream = null!;
     private WebApplication _app = null!;
-
-    private readonly ConcurrentQueue<string> _upstreamPaths = new();
 
     public HttpClient Client { get; private set; } = null!;
 
-    public IReadOnlyList<string> ForwardedPaths => [.. _upstreamPaths];
-
-    public bool Forwarded => !_upstreamPaths.IsEmpty;
-
     public async Task InitializeAsync()
     {
-        _upstream = await StartUpstreamAsync();
-        _app = await StartApplicationAsync(AddressOf(_upstream));
+        _app = await StartApplicationAsync();
 
         Client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         {
@@ -64,40 +52,14 @@ public sealed class DevelopmentIdentityTestEnvironment : IAsyncLifetime
     {
         Client?.Dispose();
 
-        foreach (var app in new[] { _app, _upstream })
+        if (_app is not null)
         {
-            if (app is not null)
-            {
-                await app.StopAsync();
-                await app.DisposeAsync();
-            }
+            await _app.StopAsync();
+            await _app.DisposeAsync();
         }
     }
 
-    private async Task<WebApplication> StartUpstreamAsync()
-    {
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
-        {
-            ContentRootPath = AppContext.BaseDirectory
-        });
-
-        builder.Logging.ClearProviders();
-
-        var app = builder.Build();
-        app.Urls.Add("http://127.0.0.1:0");
-
-        app.Run(async context =>
-        {
-            _upstreamPaths.Enqueue(context.Request.Path.Value ?? string.Empty);
-            context.Response.StatusCode = StatusCodes.Status200OK;
-            await context.Response.WriteAsync("product:" + context.Request.Path);
-        });
-
-        await app.StartAsync();
-        return app;
-    }
-
-    private static async Task<WebApplication> StartApplicationAsync(string upstreamAddress)
+    private static async Task<WebApplication> StartApplicationAsync()
     {
         var app = NebiApiHost.Create(
             new WebApplicationOptions
@@ -115,18 +77,12 @@ public sealed class DevelopmentIdentityTestEnvironment : IAsyncLifetime
             {
                 builder.Logging.ClearProviders();
 
-                // The routing settings have to come the other way round: reverseproxy.json is
-                // added after the command line, so only a source added later than it wins.
-                builder.Configuration.AddInMemoryCollection(Routing(upstreamAddress));
-
                 builder.Host.UseDefaultServiceProvider(options =>
                 {
                     options.ValidateScopes = true;
                     options.ValidateOnBuild = true;
                 });
             });
-
-        app.ValidateNebiConfiguration();
 
         app.Urls.Add("http://127.0.0.1:0");
         await app.StartAsync();
@@ -157,17 +113,6 @@ public sealed class DevelopmentIdentityTestEnvironment : IAsyncLifetime
             ? [.. settings, "--DevelopmentIdentity:Enabled=true", "--DevelopmentIdentity:TokenLifetimeMinutes=15"]
             : settings;
     }
-
-    /// <summary>Where an allowed request is forwarded, and which products are expected to route.</summary>
-    private static Dictionary<string, string?> Routing(string upstreamAddress) => new()
-    {
-        ["ProxyAlignment:RoutableProducts:0"] = "hr",
-        ["ProxyAlignment:RoutableProducts:1"] = "crm",
-        ["ProxyAlignment:RoutableProducts:2"] = "legacy",
-        ["ReverseProxy:Clusters:hr-cluster:Destinations:primary:Address"] = upstreamAddress,
-        ["ReverseProxy:Clusters:crm-cluster:Destinations:primary:Address"] = upstreamAddress,
-        ["ReverseProxy:Clusters:legacy-cluster:Destinations:primary:Address"] = upstreamAddress
-    };
 
     private static string AddressOf(WebApplication app)
         => app.Services

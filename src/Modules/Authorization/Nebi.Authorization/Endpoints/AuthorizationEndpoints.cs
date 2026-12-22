@@ -12,12 +12,12 @@ using Nebi.Authorization.Features.Decide;
 namespace Nebi.Authorization.Endpoints;
 
 /// <summary>
-/// The decision request, as the Authorization Proxy sends it.
+/// The decision request, as a product gateway sends it.
 /// </summary>
 /// <remarks>
-/// This mirrors the proxy's own request type field for field. The two are deliberately not
-/// shared: the proxy and this service are separate deployables that talk over HTTP, and a shared
-/// assembly would hide the moment their contracts diverge behind a compile that still succeeds.
+/// This mirrors a gateway own request type field for field. The two are deliberately not
+/// shared: a product gateway and this service are separate deployables that talk over HTTP, and a
+/// shared assembly would hide the moment their contracts diverge behind a compile that succeeds.
 /// </remarks>
 public sealed class DecisionRequest
 {
@@ -60,7 +60,7 @@ public sealed class DecisionTarget
 
 /// <summary>
 /// The decision response. <c>allowed</c>, <c>reason</c> and <c>correlationId</c> are the fields
-/// the proxy reads; <c>via</c> is additional diagnostic detail the proxy ignores.
+/// a gateway reads; <c>via</c> is additional diagnostic detail a gateway ignores.
 /// </summary>
 public sealed class DecisionResponse
 {
@@ -83,10 +83,10 @@ public sealed class DecisionResponse
 /// The service trust boundary for the internal decision endpoint.
 /// </summary>
 /// <remarks>
-/// The decision endpoint is for the Authorization Proxy, not for end users. It takes a user
+/// The decision endpoint is for product gateways, not for end users. It takes a user
 /// identifier as data and answers questions about it, so anything that can call it can ask what
-/// any user is allowed to do. It must therefore be reachable only by the proxy: restricted at the
-/// network, and authenticated as a peer.
+/// any user is allowed to do. It must therefore be reachable only by those gateways: restricted at
+/// the network, and authenticated as a peer.
 /// </remarks>
 public sealed class AuthorizationEndpointOptions
 {
@@ -103,7 +103,7 @@ public sealed class AuthorizationEndpointOptions
 
 public static class AuthorizationEndpoints
 {
-    /// <summary>Maps the decision endpoint at the path the proxy's client is configured with.</summary>
+    /// <summary>Maps the decision endpoint at the path a gateway client is configured with.</summary>
     public static IEndpointRouteBuilder MapAuthorizationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
@@ -116,10 +116,10 @@ public static class AuthorizationEndpoints
             .WithName("Decide")
             .WithSummary("Decides one authorization request.")
             .WithDescription(
-                "Internal service-to-service endpoint, called by the Authorization Proxy. It is not a " +
+                "Internal service-to-service endpoint, called by each product gateway. It is not a " +
                 "user-facing API: it takes a user identifier as data, so anything able to call it can ask " +
-                "what any user may do. Deployments must restrict it to the proxy at the network level and " +
-                "require the service token configured in AuthorizationApi:RequiredServiceToken.")
+                "what any user may do. Deployments must restrict it to those gateways at the network level " +
+                "and require the service token configured in AuthorizationApi:RequiredServiceToken.")
             .Produces<DecisionResponse>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
@@ -139,8 +139,8 @@ public static class AuthorizationEndpoints
 
         if (!IsServiceTokenValid(context, options.Value))
         {
-            // The proxy treats any non-success as a dependency failure and fails closed, so a
-            // rejected service credential surfaces to the caller as 503 rather than as a denial.
+            // A gateway is expected to treat any non-success as a dependency failure and fail
+            // closed, so a rejected service credential is never mistaken for a denial.
             return TypedResults.StatusCode(StatusCodes.Status401Unauthorized);
         }
 

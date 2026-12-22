@@ -1,79 +1,60 @@
-using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Nebi.Api;
-using Nebi.Authorization;
 
 namespace Nebi.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// The whole system: one application, on one real server, in front of a real destination product.
+/// The whole application on one real server: the Access Management API and the decision endpoint.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Both module surfaces are served by the same host on the same port. The administrative client
-/// and the product client are two clients of one application, which is what the deployment now
-/// is: the Access Management API, the authorization decision and the YARP forwarder all run in
-/// one process, and the decision is reached by a method call rather than a loopback request.
+/// There is no upstream product and no forwarding here. Nebi no longer routes product traffic —
+/// each product runs its own gateway and calls <c>POST /authz/decide</c> — so what these tests
+/// drive is exactly what a product gateway would: change configuration through the Access
+/// Management API, then ask the decision endpoint what the answer is now.
 /// </para>
 /// <para>
 /// Nothing about access configuration or decisions is stubbed. The only substitution is the
-/// authentication scheme.
+/// authentication scheme used by the Access Management API.
 /// </para>
 /// </remarks>
 public sealed class NebiApiTestEnvironment : IAsyncLifetime
 {
-    private WebApplication _upstream = null!;
     private WebApplication _app = null!;
-
-    private readonly ConcurrentQueue<string> _upstreamPaths = new();
 
     /// <summary>Calls the Access Management API.</summary>
     public HttpClient Admin { get; private set; } = null!;
 
-    /// <summary>Calls a protected product route, which the same host forwards through YARP.</summary>
-    public HttpClient Proxy { get; private set; } = null!;
-
-    /// <summary>Paths that actually reached the destination product.</summary>
-    public IReadOnlyList<string> ForwardedPaths => [.. _upstreamPaths];
-
-    public bool Forwarded => !_upstreamPaths.IsEmpty;
-
-    public void ClearForwarded() => _upstreamPaths.Clear();
+    /// <summary>Calls the decision endpoint, the way a product gateway would.</summary>
+    public HttpClient Decisions { get; private set; } = null!;
 
     public async Task InitializeAsync()
     {
-        _upstream = await StartUpstreamAsync();
-        _app = await StartApplicationAsync(AddressOf(_upstream));
+        _app = await StartApplicationAsync();
 
         var address = new Uri(AddressOf(_app));
 
         Admin = new HttpClient { BaseAddress = address };
-        Proxy = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = address };
+        Decisions = new HttpClient { BaseAddress = address };
     }
 
     public async Task DisposeAsync()
     {
         Admin?.Dispose();
-        Proxy?.Dispose();
+        Decisions?.Dispose();
 
-        foreach (var app in new[] { _app, _upstream })
+        if (_app is not null)
         {
-            if (app is not null)
-            {
-                await app.StopAsync();
-                await app.DisposeAsync();
-            }
+            await _app.StopAsync();
+            await _app.DisposeAsync();
         }
     }
 
@@ -109,20 +90,29 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
             organizations,
             body is null ? null : Json(body));
 
-    /// <summary>A product request through the forwarding pipeline.</summary>
-    public HttpRequestMessage ProductRequest(
-        HttpMethod method,
-        string path,
-        string user,
-        string organization = "org-a",
-        string? memberships = null,
-        HttpContent? content = null)
+    /// <summary>Asks the decision endpoint over HTTP, exactly as a product gateway does.</summary>
+    public async Task<DecisionAnswer> DecideAsync(
+        string userId,
+        string organizationId,
+        string productId,
+        string permissionKey,
+        string? targetType = null,
+        string? targetId = null)
     {
-        var request = new HttpRequestMessage(method, path) { Content = content };
-        request.Headers.Add(TestIdentityHandler.UserHeader, user);
-        request.Headers.Add(TestIdentityHandler.OrganizationsHeader, memberships ?? organization);
-        request.Headers.Add("X-Nebi-Active-Organization", organization);
-        return request;
+        object body = targetId is null
+            ? new { userId, organizationId, productId, permissionKey }
+            : new { userId, organizationId, productId, permissionKey, target = new { type = targetType, id = targetId } };
+
+        var response = await Decisions.PostAsJsonAsync("/authz/decide", body);
+
+        response.EnsureSuccessStatusCode();
+
+        var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+
+        return new DecisionAnswer(
+            root.GetProperty("allowed").GetBoolean(),
+            root.GetProperty("reason").GetString()!,
+            [.. root.GetProperty("via").EnumerateArray().Select(entry => entry.GetString()!)]);
     }
 
     public async Task<JsonElement> ReadJsonAsync(HttpResponseMessage response)
@@ -133,32 +123,9 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
 
     public static JsonContent Json<T>(T value) => JsonContent.Create(value);
 
-    // ---- hosts --------------------------------------------------------------------------------
+    // ---- host --------------------------------------------------------------------------------
 
-    private async Task<WebApplication> StartUpstreamAsync()
-    {
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
-        {
-            ContentRootPath = AppContext.BaseDirectory
-        });
-
-        builder.Logging.ClearProviders();
-
-        var app = builder.Build();
-        app.Urls.Add("http://127.0.0.1:0");
-
-        app.Run(async context =>
-        {
-            _upstreamPaths.Enqueue(context.Request.Path.Value ?? string.Empty);
-            context.Response.StatusCode = StatusCodes.Status200OK;
-            await context.Response.WriteAsync("product:" + context.Request.Path);
-        });
-
-        await app.StartAsync();
-        return app;
-    }
-
-    private static async Task<WebApplication> StartApplicationAsync(string upstreamAddress)
+    private static async Task<WebApplication> StartApplicationAsync()
     {
         var app = NebiApiHost.Create(
             new WebApplicationOptions
@@ -171,20 +138,6 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
             {
                 builder.Logging.ClearProviders();
 
-                builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Authentication:Authority"] = "https://identity.test/",
-                    ["Authentication:ValidIssuers:0"] = "https://identity.test/",
-                    ["Authentication:ValidAudiences:0"] = "nebi.access-control",
-                    ["Authentication:RequireHttpsMetadata"] = "false",
-                    ["ProxyAlignment:RoutableProducts:0"] = "hr",
-                    ["ProxyAlignment:RoutableProducts:1"] = "crm",
-                    ["ProxyAlignment:RoutableProducts:2"] = "legacy",
-                    ["ReverseProxy:Clusters:hr-cluster:Destinations:primary:Address"] = upstreamAddress,
-                    ["ReverseProxy:Clusters:crm-cluster:Destinations:primary:Address"] = upstreamAddress,
-                    ["ReverseProxy:Clusters:legacy-cluster:Destinations:primary:Address"] = upstreamAddress
-                });
-
                 builder.Host.UseDefaultServiceProvider(options =>
                 {
                     options.ValidateScopes = true;
@@ -193,8 +146,6 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
 
                 UseTestIdentity(builder.Services);
             });
-
-        app.ValidateNebiConfiguration();
 
         app.Urls.Add("http://127.0.0.1:0");
         await app.StartAsync();
@@ -223,3 +174,6 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
             .Addresses
             .First();
 }
+
+/// <summary>One answer from the decision endpoint, as a product gateway would read it.</summary>
+public sealed record DecisionAnswer(bool Allowed, string Reason, IReadOnlyList<string> Via);
