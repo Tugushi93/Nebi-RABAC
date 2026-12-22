@@ -1,0 +1,81 @@
+{
+  "PermissionManifests": {
+    "hr": {
+      "ProductId": "hr",
+      "ManifestVersion": "test-hr-1",
+      "Endpoints": [
+        {
+          "Method": "GET",
+          "RoutePattern": "/employees",
+          "PermissionKey": "hr.employee.list",
+          "ScopeRequirement": "None"
+        },
+        {
+          "Method": "PUT",
+          "RoutePattern": "/employees/{employeeId}",
+          "PermissionKey": "hr.employee.update",
+          "ScopeRequirement": "Person",
+          "ResourceTarget": {
+            "ResourceType": "Person",
+            "Source": "Route",
+            "Key": "employeeId"
+          }
+        },
+        {
+          "Method": "POST",
+          "RoutePattern": "/employees/{employeeId}/vacations/{vacationId}/approve",
+          "PermissionKey": "hr.vacation.approve",
+          "ScopeRequirement": "Person",
+          "ResourceTarget": {
+            "ResourceType": "Person",
+            "Source": "Route",
+            "Key": "employeeId"
+          }
+        },
+        {
+          "Method": "GET",
+          "RoutePattern": "/reports/{employeeId?}",
+          "PermissionKey": "hr.report.read",
+          "ScopeRequirement": "Person",
+          "ResourceTarget": {
+            "ResourceType": "Person",
+            "Source": "Route",
+            "Key": "employeeId"
+          }
+        }
+      ]
+    },
+
+    "crm": {
+      "ProductId": "crm",
+      "ManifestVersion": "test-crm-1",
+      "Endpoints": [
+        {
+          "Method": "GET",
+          "RoutePattern": "/customers",
+          "PermissionKey": "crm.customer.list",
+          "ScopeRequirement": "None"
+        },
+        {
+          "Method": "POST",
+          "RoutePattern": "/customers",
+          "PermissionKey": "crm.customer.create",
+          "ScopeRequirement": "None"
+        }
+      ]
+    },
+
+    "legacy": {
+      "ProductId": "legacy",
+      "ManifestVersion": "test-legacy-1",
+      "Endpoints": [
+        {
+          "Method": "GET",
+          "RoutePattern": "/reports",
+          "PermissionKey": "legacy.report.read",
+          "ScopeRequirement": "None"
+        }
+      ]
+    }
+  }
+}

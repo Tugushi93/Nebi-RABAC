@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.Authorization</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    One class library for the whole Authorization module: the evaluation engine, the gateway
+    pipeline that asks it, and the YARP forwarding the gateway performs when it allows. They were
+    four projects when the gateway was a separate service; inside one deployable the split bought
+    nothing but assembly boundaries to keep in step.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.Authorization.UnitTests" />
+    <InternalsVisibleTo Include="Nebi.Authorization.Proxy.UnitTests" />
+    <InternalsVisibleTo Include="Nebi.Authorization.Proxy.IntegrationTests" />
+    <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
+    <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Yarp.ReverseProxy" />
+  </ItemGroup>
+
+  <!-- Reads access configuration through the AccessManagement public read contract. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+  </ItemGroup>
+
+</Project>

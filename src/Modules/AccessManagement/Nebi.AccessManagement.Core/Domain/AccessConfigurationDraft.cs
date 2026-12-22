@@ -1,0 +1,103 @@
+using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.Core.PublicContracts;
+
+namespace Nebi.AccessManagement.Core.Domain;
+
+/// <summary>
+/// A working copy of the access configuration, used inside one commit.
+/// </summary>
+/// <remarks>
+/// <para>
+/// A use case receives a draft, edits it, and the store validates and publishes it. The draft is
+/// never shared: it is created from the current tables, edited by exactly one commit under the
+/// store's lock, and discarded if validation refuses it. Nothing a reader holds can see a draft.
+/// </para>
+/// <para>
+/// This is where the "validate before publishing" rule lives. A refused draft leaves the
+/// published configuration untouched, so a half-applied change is not representable.
+/// </para>
+/// </remarks>
+internal sealed class AccessConfigurationDraft
+{
+    public AccessConfigurationDraft(AccessConfigurationTables tables)
+    {
+        ArgumentNullException.ThrowIfNull(tables);
+
+        Revision = tables.Revision;
+        Users = [.. tables.Users];
+        Organizations = [.. tables.Organizations];
+        OrganizationMemberships = [.. tables.OrganizationMemberships];
+        Products = [.. tables.Products];
+        Groups = [.. tables.Groups];
+        UserGroups = [.. tables.UserGroups];
+        Roles = [.. tables.Roles];
+        GroupRoles = [.. tables.GroupRoles];
+        Permissions = [.. tables.Permissions];
+        RolePermissions = [.. tables.RolePermissions];
+        ScopeAssignments = [.. tables.ScopeAssignments];
+        Departments = [.. tables.Departments];
+        DirectoryGroups = [.. tables.DirectoryGroups];
+        DirectoryGroupMembers = [.. tables.DirectoryGroupMembers];
+        Employees = [.. tables.Employees];
+        Brands = [.. tables.Brands];
+        AuditRecords = [.. tables.AuditRecords];
+    }
+
+    public long Revision { get; }
+
+    public List<User> Users { get; }
+
+    public List<Organization> Organizations { get; }
+
+    public List<OrganizationMembership> OrganizationMemberships { get; }
+
+    public List<Product> Products { get; }
+
+    public List<Group> Groups { get; }
+
+    public List<UserGroup> UserGroups { get; }
+
+    public List<Role> Roles { get; }
+
+    public List<GroupRole> GroupRoles { get; }
+
+    public List<Permission> Permissions { get; }
+
+    public List<RolePermission> RolePermissions { get; }
+
+    public List<ScopeAssignment> ScopeAssignments { get; }
+
+    public List<Department> Departments { get; }
+
+    public List<DirectoryGroup> DirectoryGroups { get; }
+
+    public List<DirectoryGroupMember> DirectoryGroupMembers { get; }
+
+    public List<Employee> Employees { get; }
+
+    public List<Brand> Brands { get; }
+
+    public List<AuditRecord> AuditRecords { get; }
+
+    public AccessConfigurationTables ToTables(long revision) => new()
+    {
+        Revision = revision,
+        Users = Users,
+        Organizations = Organizations,
+        OrganizationMemberships = OrganizationMemberships,
+        Products = Products,
+        Groups = Groups,
+        UserGroups = UserGroups,
+        Roles = Roles,
+        GroupRoles = GroupRoles,
+        Permissions = Permissions,
+        RolePermissions = RolePermissions,
+        ScopeAssignments = ScopeAssignments,
+        Departments = Departments,
+        DirectoryGroups = DirectoryGroups,
+        DirectoryGroupMembers = DirectoryGroupMembers,
+        Employees = Employees,
+        Brands = Brands,
+        AuditRecords = AuditRecords
+    };
+}

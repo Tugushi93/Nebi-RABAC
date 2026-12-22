@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.AccessManagement.Core</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Domain entities and use-case handlers are internal. Only PublicContracts and the module
+    registration entry point are visible outside this assembly, so the module boundary is
+    enforced by the compiler rather than by convention.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.AccessManagement.Presentation" />
+    <InternalsVisibleTo Include="Nebi.AccessManagement.Infrastructure" />
+    <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
+    <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+</Project>

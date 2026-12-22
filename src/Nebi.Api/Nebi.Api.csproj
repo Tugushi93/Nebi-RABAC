@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.Api</RootNamespace>
+    <UserSecretsId>nebi-access-control-api</UserSecretsId>
+  </PropertyGroup>
+
+  <!-- The Development Identity module is internal; its loopback rule is asserted directly. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
+  </ItemGroup>
+
+  <!--
+    The composition root references every module layer. It is the only project that does: the
+    modules reference their own Core and nothing of each other except the documented public
+    contracts.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Infrastructure\Nebi.AccessManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Presentation\Nebi.AccessManagement.Presentation.csproj" />
+    <ProjectReference Include="..\Modules\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
+    
+  </ItemGroup>
+
+  <!--
+    Proxy deployment configuration. It belongs to the deployable, not to the proxy library: the
+    library is the code that reads it, this project is the thing that ships it.
+  -->
+  <ItemGroup>
+    <Content Update="products.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="reverseproxy.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="permissions.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="reverseproxy.Development.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

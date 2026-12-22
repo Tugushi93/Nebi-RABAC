@@ -1,0 +1,70 @@
+namespace Nebi.Authorization.Common.Errors;
+
+/// <summary>
+/// The reason codes the decision endpoint returns.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The codes marked <c>package</c> come from the central authorization developer package
+/// (authz_developer_package_12.8.2026, section 5.2) and are used with the meaning defined there.
+/// </para>
+/// <para>
+/// The codes marked <c>proposed</c> do not exist in the package yet. The package rejects an
+/// unknown or disabled user before its engine runs, as a 401 from the identity layer, so it never
+/// needed a reason for it. Here the caller is the proxy, which has already authenticated the
+/// user; a transport error would be read as a dependency failure and answered with 503, which is
+/// wrong for what is in fact a definite "no". They are therefore returned as ordinary denials and
+/// listed in the README as a proposed contract addition.
+/// </para>
+/// </remarks>
+public static class DecisionReasonCodes
+{
+    /// <summary>Granted.</summary>
+    public const string Allowed = "allowed";
+
+    // ---- package ---------------------------------------------------------------------------
+
+    /// <summary>The permission key is not in the catalog, or is no longer active.</summary>
+    public const string UnknownPermission = "unknown_permission";
+
+    /// <summary>No grant of the caller, in this organization and product, carries the permission.</summary>
+    public const string NoGrant = "no_grant";
+
+    /// <summary>A scope-bearing permission was requested without a resolvable target.</summary>
+    public const string TargetMissing = "target_missing";
+
+    /// <summary>The grants that carry the permission have no scope row of the required dimension.</summary>
+    public const string NoScopeRow = "no_scope_row";
+
+    /// <summary>Scope rows exist, but none of them reaches the requested target.</summary>
+    public const string TargetOutsideScope = "target_outside_scope";
+
+    // ---- proposed --------------------------------------------------------------------------
+
+    /// <summary>No user with this identifier exists.</summary>
+    public const string UnknownUser = "unknown_user";
+
+    /// <summary>The user exists but is disabled. Holding grants does not matter.</summary>
+    public const string UserDisabled = "user_disabled";
+
+    /// <summary>No organization with this identifier exists.</summary>
+    public const string UnknownOrganization = "unknown_organization";
+
+    /// <summary>The organization exists but is disabled.</summary>
+    public const string OrganizationDisabled = "organization_disabled";
+
+    /// <summary>
+    /// The user has no active membership of the organization. Selecting an organization is not
+    /// the same as belonging to it.
+    /// </summary>
+    public const string OrganizationNotAMember = "organization_not_a_member";
+
+    /// <summary>No product with this identifier exists.</summary>
+    public const string UnknownProduct = "unknown_product";
+
+    /// <summary>The product exists but is disabled.</summary>
+    public const string ProductInactive = "product_inactive";
+
+    /// <summary>The permission exists, but belongs to a different product than the one asked about.</summary>
+    public const string PermissionProductMismatch = "permission_product_mismatch";
+}

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.AccessManagement.Infrastructure</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
+    <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <!-- The control plane authorises its own operations with the data plane engine, in process. -->
+    <ProjectReference Include="..\..\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
+  </ItemGroup>
+
+</Project>
