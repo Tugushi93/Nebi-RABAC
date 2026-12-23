@@ -23,6 +23,10 @@
   <ItemGroup Label="Observability">
   </ItemGroup>
 
+  <ItemGroup Label="Business scenario testing (Reqnroll BDD)">
+    <PackageVersion Include="Reqnroll.xUnit" Version="3.3.4" />
+  </ItemGroup>
+
   <ItemGroup Label="Testing">
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

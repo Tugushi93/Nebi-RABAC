@@ -58,10 +58,29 @@ internal static class AccessConfigurationValidator
             }
         }
 
+        // One display name per product and organization. Enforced here as well as in the use
+        // cases so that it holds for the published configuration however the change arrived: the
+        // commit is what makes it atomic, and a check that only ran before the write could be
+        // overtaken by another commit between the two.
+        var groupNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var group in draft.Groups)
         {
             Require(products, group.ProductId, $"Group({group.GroupId})", "product", errors);
             Require(organizations, group.OrganizationId, $"Group({group.GroupId})", "organization", errors);
+
+            if (DisplayNames.IsBlank(group.Name))
+            {
+                errors.Add($"Group({group.GroupId}): a group needs a name.");
+                continue;
+            }
+
+            if (!groupNames.Add($"{group.OrganizationId}{group.ProductId}{DisplayNames.Normalize(group.Name)}"))
+            {
+                errors.Add(
+                    $"Group({group.GroupId}): organization '{group.OrganizationId}' already has a group named " +
+                    $"'{group.Name}' in product '{group.ProductId}'.");
+            }
         }
 
         foreach (var role in draft.Roles)

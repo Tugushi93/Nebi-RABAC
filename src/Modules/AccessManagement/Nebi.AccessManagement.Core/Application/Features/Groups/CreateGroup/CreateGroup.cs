@@ -1,5 +1,6 @@
 using Nebi.AccessManagement.Core.Domain.Entities;
 using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.Core.Domain.Services;
 
 namespace Nebi.AccessManagement.Core.Application.Features.Groups.CreateGroup;
 
@@ -46,6 +47,18 @@ internal sealed class CreateGroupHandler
         // The group carries the product and organization, so the context is captured here once
         // and every later question about reach answers itself from the group.
         var group = new Group(groupId, request.Name.Trim(), context.ProductId, context.OrganizationId);
+
+        // A name is unique within its own organization and product, as a role name is. Two groups
+        // an administrator cannot tell apart in a list are how somebody ends up in the wrong one.
+        // The same name in another organization or another product is a different group and none
+        // of this one's business.
+        if (view.GetGroups(context.ProductId, context.OrganizationId)
+                .Any(existing => DisplayNames.Same(existing.Name, group.Name)))
+        {
+            return OperationResult<GroupResponse>.Conflict(
+                $"A group named '{group.Name}' already exists in {context.ProductId} for organization " +
+                $"{context.OrganizationId}.");
+        }
 
         var commit = _store.Commit(context.ToCommitContext(), draft =>
         {

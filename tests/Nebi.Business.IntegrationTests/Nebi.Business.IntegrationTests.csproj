@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Nebi.Business.IntegrationTests</RootNamespace>
+
+    <!--
+      The repository builds with InvariantGlobalization, which Reqnroll cannot use: it resolves a
+      binding culture by name before any test runs. Turned off for this test project only; the
+      production host and every other project keep the repository setting.
+    -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+
+    <!--
+      Keep the generated code-behind of each feature in obj rather than beside the .feature file.
+      It is a build output: it should not sit in the source tree, and a feature that is renamed or
+      deleted should not leave a stale test class behind.
+    -->
+    <ReqnrollUseIntermediateOutputPathForCodeBehind>true</ReqnrollUseIntermediateOutputPathForCodeBehind>
+    <ReqnrollDeleteObsoleteCodeBehindFilesOnClean>true</ReqnrollDeleteObsoleteCodeBehindFilesOnClean>
+
+    <!--
+      Reports every run produces, without anyone having to remember the switches: a TRX for CI
+      and an HTML page for a person. Both loggers ship with the SDK, so this adds no dependency.
+      The %3B is an escaped semicolon — the outer one separates the two loggers.
+    -->
+    <VSTestLogger>trx%3BLogFileName=Nebi.Business.IntegrationTests.trx;html%3BLogFileName=Nebi.Business.IntegrationTests.html</VSTestLogger>
+    <VSTestResultsDirectory>$(MSBuildProjectDirectory)\TestResults</VSTestResultsDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="Reqnroll.xUnit" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\src\Nebi.Api\Nebi.Api.csproj" />
+  </ItemGroup>
+
+  <!-- The configuration root every scenario host runs against. -->
+  <ItemGroup>
+    <Content Include="TestConfiguration\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="reqnroll.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -1,5 +1,6 @@
 using Nebi.AccessManagement.Core.Domain.Entities;
 using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.Core.Domain.Services;
 
 namespace Nebi.AccessManagement.Core.Application.Features.Groups.UpdateGroup;
 
@@ -38,6 +39,16 @@ internal sealed class UpdateGroupHandler
         }
 
         var updated = existing with { Name = request.Name.Trim() };
+
+        // The same uniqueness rule as creation, minus this group itself: renaming a group to the
+        // name it already has — or to a different capitalisation of it — is not a collision.
+        if (view.GetGroups(context.ProductId, context.OrganizationId)
+                .Any(other => !Same(other.GroupId, groupId) && DisplayNames.Same(other.Name, updated.Name)))
+        {
+            return OperationResult<GroupResponse>.Conflict(
+                $"A group named '{updated.Name}' already exists in {context.ProductId} for organization " +
+                $"{context.OrganizationId}.");
+        }
 
         var commit = _store.Commit(context.ToCommitContext(), draft =>
         {
