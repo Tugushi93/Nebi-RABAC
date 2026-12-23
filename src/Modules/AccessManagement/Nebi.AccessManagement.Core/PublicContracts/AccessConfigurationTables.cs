@@ -34,6 +34,17 @@ public sealed record AccessConfigurationTables
 
     public IReadOnlyList<RolePermission> RolePermissions { get; init; } = [];
 
+    /// <summary>Which organization may use which product. Written only by a platform administrator.</summary>
+    public IReadOnlyList<OrganizationProduct> OrganizationProducts { get; init; } = [];
+
+    /// <summary>The global Default Role catalogue, per product. Never read when a decision is made.</summary>
+    public IReadOnlyList<RoleTemplate> RoleTemplates { get; init; } = [];
+
+    public IReadOnlyList<RoleTemplatePermission> RoleTemplatePermissions { get; init; } = [];
+
+    /// <summary>The platform administrative tier. Explicit configuration, not a claim.</summary>
+    public IReadOnlyList<PlatformAdministrator> PlatformAdministrators { get; init; } = [];
+
     public IReadOnlyList<ScopeAssignment> ScopeAssignments { get; init; } = [];
 
     public IReadOnlyList<Department> Departments { get; init; } = [];

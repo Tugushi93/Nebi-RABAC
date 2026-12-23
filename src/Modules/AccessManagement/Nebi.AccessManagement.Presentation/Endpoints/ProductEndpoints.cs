@@ -16,20 +16,20 @@ internal static class ProductEndpoints
             .WithTags("Access Management / Products")
             .RequireAuthorization();
 
-        group.MapPost("/list", (HttpContext http, ListProductsBody body, ListProductsHandler handler)
-                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.ActorId(http), body.OrganizationId)))
+        group.MapGet("/", (HttpContext http, string organizationId, ListProductsHandler handler)
+                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.ActorId(http), organizationId)))
             .WithName("ListProducts")
             .WithSummary("Lists the product catalog.")
             .WithDescription(
-                "Each product reports whether the proxy actually routes it. Registering a product here " +
-                "does not make it reachable: trusted route metadata and a permission manifest are " +
-                "deployment configuration applied to the proxy separately.")
+                "The platform catalog, with each product's authorization mode and global status. " +
+                "Whether **this organization** may use a product is a separate question: see " +
+                "`GET /api/platform/organizations/{organizationId}/products`, which reports the " +
+                "per-organization status and real availability.")
             .Produces<IReadOnlyList<ProductResponse>>()
             .Produces(StatusCodes.Status403Forbidden);
 
-        group.MapPost("/get", (HttpContext http, GetProductBody body, GetProductConfigurationHandler handler)
-                => EndpointSupport.ToResult(
-                    handler.Handle(EndpointSupport.ActorId(http), body.OrganizationId, body.ProductId)))
+        group.MapGet("/{productId}", (HttpContext http, string productId, string organizationId, GetProductConfigurationHandler handler)
+                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.ActorId(http), organizationId, productId)))
             .WithName("GetProductConfiguration")
             .WithSummary("Gets one product configuration, including its authorization mode.")
             .Produces<ProductResponse>()

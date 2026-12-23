@@ -20,12 +20,12 @@ internal sealed class GetRoleHandler
         var view = guard.Value!;
         var role = view.FindRole(roleId);
 
-        if (role is null || !UpdateRoleHandler.Same(role.ProductId, context.ProductId))
+        if (role is null || !UpdateRoleHandler.RoleBelongsToContext(role, context))
         {
             return OperationResult<RoleResponse>.NotFound("Role", roleId);
         }
 
-        return OperationResult<RoleResponse>.Success(new RoleResponse(
-            role.RoleId, role.Name, role.ProductId, view.GetRolePermissions(role.RoleId)));
+        return OperationResult<RoleResponse>.Success(
+            UpdateRoleHandler.Describe(role, view.GetRolePermissions(role.RoleId)));
     }
 }

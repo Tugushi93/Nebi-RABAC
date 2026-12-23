@@ -26,7 +26,7 @@ internal sealed class RemovePermissionFromRoleHandler
         var view = guard.Value!;
         var role = view.FindRole(roleId);
 
-        if (role is null || !UpdateRoleHandler.Same(role.ProductId, context.ProductId))
+        if (role is null || !UpdateRoleHandler.RoleBelongsToContext(role, context))
         {
             return OperationResult.NotFound("Role", roleId);
         }

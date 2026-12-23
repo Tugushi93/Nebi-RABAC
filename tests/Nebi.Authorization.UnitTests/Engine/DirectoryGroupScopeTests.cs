@@ -113,51 +113,6 @@ public class DirectoryGroupScopeTests
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, result.Reason);
     }
 
-    // ---- HolderGroup --------------------------------------------------------------------------------
-
-    [Fact]
-    public void HolderGroup_reaches_people_who_share_a_group_with_the_holder()
-    {
-        // Nodar is emp-a-eng-lead, published in dg-a-engineering. emp-a-eng-1 is in it too.
-        var result = _engine.Decide(
-            Ask("user-nodar", "org-a", "hr", "hr.employee.update", "Person", "emp-a-eng-1"));
-
-        Assert.True(result.Allowed);
-        Assert.Equal(["grant-a-hr-holder"], result.Via);
-    }
-
-    [Fact]
-    public void HolderGroup_follows_every_group_the_holder_is_published_in()
-    {
-        // Nodar is also in dg-a-engineering-tree, so Platform's people share a group with him.
-        var result = _engine.Decide(
-            Ask("user-nodar", "org-a", "hr", "hr.employee.update", "Person", "emp-a-platform-1"));
-
-        Assert.True(result.Allowed);
-    }
-
-    [Fact]
-    public void HolderGroup_does_not_reach_someone_sharing_no_group_with_the_holder()
-    {
-        var result = _engine.Decide(
-            Ask("user-nodar", "org-a", "hr", "hr.employee.update", "Person", "emp-a-finance-1"));
-
-        Assert.False(result.Allowed);
-        Assert.Equal(DecisionReasonCodes.TargetOutsideScope, result.Reason);
-    }
-
-    [Fact]
-    public void HolderGroup_reaches_nobody_when_the_holder_has_no_employee_record()
-    {
-        // The relation is resolved through the caller's own employee record. Without one the
-        // caller is in no unit, so the row reaches nothing rather than everything.
-        var engine = TestEngine.Create();
-
-        var result = engine.Decide(
-            Ask("user-tamar", "org-a", "hr", "hr.employee.update", "Person", "emp-a-eng-1"));
-
-        Assert.False(result.Allowed);
-    }
 
     // ---- Self ---------------------------------------------------------------------------------------
 

@@ -62,8 +62,19 @@ public static class DecisionReasonCodes
     /// <summary>No product with this identifier exists.</summary>
     public const string UnknownProduct = "unknown_product";
 
-    /// <summary>The product exists but is disabled.</summary>
+    /// <summary>The product exists but is disabled platform-wide.</summary>
     public const string ProductInactive = "product_inactive";
+
+    /// <summary>
+    /// The product is active, but it is not enabled for the organization the request named.
+    /// </summary>
+    /// <remarks>
+    /// Distinct from <see cref="ProductInactive"/> and from <see cref="NoGrant"/> on purpose. The
+    /// product is healthy and the user may well hold a complete grant in it; what is missing is
+    /// the organization's subscription, which only a platform administrator can restore. A
+    /// gateway operator needs to tell those three apart.
+    /// </remarks>
+    public const string ProductNotEnabledForOrganization = "product_not_enabled_for_organization";
 
     /// <summary>The permission exists, but belongs to a different product than the one asked about.</summary>
     public const string PermissionProductMismatch = "permission_product_mismatch";

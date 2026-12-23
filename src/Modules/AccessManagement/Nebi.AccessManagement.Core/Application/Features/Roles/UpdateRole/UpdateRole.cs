@@ -32,7 +32,7 @@ internal sealed class UpdateRoleHandler
         var view = guard.Value!;
         var existing = view.FindRole(roleId);
 
-        if (existing is null || !Same(existing.ProductId, context.ProductId))
+        if (existing is null || !RoleBelongsToContext(existing, context))
         {
             return OperationResult<RoleResponse>.NotFound("Role", roleId);
         }
@@ -54,10 +54,32 @@ internal sealed class UpdateRoleHandler
         });
 
         return commit.Succeeded
-            ? OperationResult<RoleResponse>.Success(new RoleResponse(
-                updated.RoleId, updated.Name, updated.ProductId, view.GetRolePermissions(roleId)))
+            ? OperationResult<RoleResponse>.Success(Describe(updated, view.GetRolePermissions(roleId)))
             : OperationResult<RoleResponse>.From(commit);
     }
+
+    /// <summary>
+    /// True only when the role belongs to BOTH the organization and the product in context.
+    /// </summary>
+    /// <remarks>
+    /// The organization half is the tenant boundary for roles. Every role lookup goes through
+    /// here, so a role of another organization is answered "not found" exactly as a role of
+    /// another product is: the caller learns nothing about it, and cannot read, rename, delete or
+    /// re-permission it.
+    /// </remarks>
+    internal static bool RoleBelongsToContext(Role role, AccessContext context)
+        => Same(role.ProductId, context.ProductId) && Same(role.OrganizationId, context.OrganizationId);
+
+    /// <summary>The role as the API presents it, with its owner and provenance.</summary>
+    internal static RoleResponse Describe(Role role, IReadOnlyList<string> permissionKeys)
+        => new(
+            role.RoleId,
+            role.Name,
+            role.ProductId,
+            permissionKeys,
+            role.OrganizationId,
+            role.RoleType.ToString(),
+            role.TemplateRoleId);
 
     internal static bool Same(string? left, string? right)
         => left is not null && right is not null && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

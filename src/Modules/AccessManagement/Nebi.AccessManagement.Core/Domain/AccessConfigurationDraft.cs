@@ -34,6 +34,10 @@ internal sealed class AccessConfigurationDraft
         GroupRoles = [.. tables.GroupRoles];
         Permissions = [.. tables.Permissions];
         RolePermissions = [.. tables.RolePermissions];
+        OrganizationProducts = [.. tables.OrganizationProducts];
+        RoleTemplates = [.. tables.RoleTemplates];
+        RoleTemplatePermissions = [.. tables.RoleTemplatePermissions];
+        PlatformAdministrators = [.. tables.PlatformAdministrators];
         ScopeAssignments = [.. tables.ScopeAssignments];
         Departments = [.. tables.Departments];
         DirectoryGroups = [.. tables.DirectoryGroups];
@@ -65,6 +69,14 @@ internal sealed class AccessConfigurationDraft
 
     public List<RolePermission> RolePermissions { get; }
 
+    public List<OrganizationProduct> OrganizationProducts { get; }
+
+    public List<RoleTemplate> RoleTemplates { get; }
+
+    public List<RoleTemplatePermission> RoleTemplatePermissions { get; }
+
+    public List<PlatformAdministrator> PlatformAdministrators { get; }
+
     public List<ScopeAssignment> ScopeAssignments { get; }
 
     public List<Department> Departments { get; }
@@ -92,6 +104,10 @@ internal sealed class AccessConfigurationDraft
         GroupRoles = GroupRoles,
         Permissions = Permissions,
         RolePermissions = RolePermissions,
+        OrganizationProducts = OrganizationProducts,
+        RoleTemplates = RoleTemplates,
+        RoleTemplatePermissions = RoleTemplatePermissions,
+        PlatformAdministrators = PlatformAdministrators,
         ScopeAssignments = ScopeAssignments,
         Departments = Departments,
         DirectoryGroups = DirectoryGroups,

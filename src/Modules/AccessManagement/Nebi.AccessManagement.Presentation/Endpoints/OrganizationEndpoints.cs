@@ -15,15 +15,13 @@ internal static class OrganizationEndpoints
             .RequireAuthorization();
 
         // The one operation in this API with no input at all: what it returns is decided entirely
-        // by who is asking, and who is asking is never something a body may say. It therefore
-        // takes no request body rather than an empty one that would imply there is something to
-        // fill in.
-        group.MapPost("/list", (HttpContext http, ListOrganizationsHandler handler)
+        // by who is asking, and who is asking is never something a request may say.
+        group.MapGet("/", (HttpContext http, ListOrganizationsHandler handler)
                 => EndpointSupport.ToResult(handler.Handle(EndpointSupport.ActorId(http))))
             .WithName("ListOrganizations")
             .WithSummary("Lists the organizations the caller can administer.")
             .WithDescription(
-                "Takes no request body. Filtered to the organizations where the caller holds " +
+                "Takes no parameters. Filtered to the organizations where the caller holds " +
                 "access.directory.read, so an administrator of one organization cannot enumerate the " +
                 "others.")
             .Produces<IReadOnlyList<OrganizationResponse>>()

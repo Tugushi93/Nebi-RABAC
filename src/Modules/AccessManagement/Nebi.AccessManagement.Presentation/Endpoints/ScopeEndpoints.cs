@@ -17,9 +17,9 @@ internal static class ScopeEndpoints
             .WithTags("Access Management / Scopes")
             .RequireAuthorization();
 
-        group.MapPost("/get", (HttpContext http, GetGrantScopeBody body, GetGrantScopeHandler handler)
+        group.MapGet("/{grantId}", (HttpContext http, string grantId, string productId, string organizationId, GetGrantScopeHandler handler)
                 => EndpointSupport.ToResult(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.GrantId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), grantId)))
             .WithName("GetGrantScope")
             .WithSummary("Reads the reach of one grant.")
             .WithDescription(
@@ -29,26 +29,29 @@ internal static class ScopeEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/configure", (HttpContext http, ConfigureGrantScopeBody body, ConfigureGrantScopeHandler handler)
+        group.MapPut("/{grantId}", (HttpContext http, string grantId, string productId, string organizationId, ConfigureGrantScopeBody body, ConfigureGrantScopeHandler handler)
                 => EndpointSupport.ToResult(
                     handler.Handle(
-                        EndpointSupport.Context(http, body.ProductId, body.OrganizationId),
-                        body.GrantId,
+                        EndpointSupport.Context(http, productId, organizationId),
+                        grantId,
                         new ConfigureGrantScopeRequest(body.Scopes))))
             .WithName("ConfigureGrantScope")
             .WithSummary("Replaces the reach of one grant.")
             .WithDescription(
                 "Send the complete set of scope rows. Replacing rather than appending makes a narrowing " +
                 "change take effect in one commit, instead of leaving the grant briefly reaching the " +
-                "union of old and new. Only ScopedRbac products with a scope integration accept this.")
+                "union of old and new — which is also why this is a PUT.\n\n" +
+                "Only ScopedRbac products with a scope integration accept this. The six supported kinds " +
+                "are Person, DirectoryGroup, EveryoneInOrganization, Self, Brand and " +
+                "AllBrandsOfOrganization.")
             .Produces<GrantScopeResponse>()
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/remove", (HttpContext http, RemoveGrantScopeBody body, RemoveGrantScopeHandler handler)
+        group.MapDelete("/{grantId}", (HttpContext http, string grantId, string productId, string organizationId, RemoveGrantScopeHandler handler)
                 => EndpointSupport.ToNoContent(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.GrantId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), grantId)))
             .WithName("RemoveGrantScope")
             .WithSummary("Removes every scope row from a grant.")
             .WithDescription(

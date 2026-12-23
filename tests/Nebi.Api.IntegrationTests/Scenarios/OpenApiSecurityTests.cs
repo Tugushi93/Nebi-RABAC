@@ -53,10 +53,12 @@ public class OpenApiSecurityTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/api/access-management/groups/create", "post")]
-    [InlineData("/api/access-management/groups/add-member", "post")]
-    [InlineData("/api/access-management/scopes/configure", "post")]
-    [InlineData("/api/access-management/organizations/list", "post")]
+    [InlineData("/api/access-management/groups", "get")]
+    [InlineData("/api/access-management/groups", "post")]
+    [InlineData("/api/access-management/groups/{groupId}/members/{userId}", "put")]
+    [InlineData("/api/access-management/scopes/{grantId}", "put")]
+    [InlineData("/api/access-management/organizations", "get")]
+    [InlineData("/api/platform/organizations", "get")]
     public void Every_protected_operation_names_the_bearer_scheme(string path, string method)
         => Assert.Equal(["Bearer"], SchemeNames(Operation(path, method)));
 

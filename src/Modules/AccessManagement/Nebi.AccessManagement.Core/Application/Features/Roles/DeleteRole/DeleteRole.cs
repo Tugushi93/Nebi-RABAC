@@ -36,11 +36,24 @@ internal sealed class DeleteRoleHandler
         var view = guard.Value!;
         var role = view.FindRole(roleId);
 
-        if (role is null || !UpdateRoleHandler.Same(role.ProductId, context.ProductId))
+        if (role is null || !UpdateRoleHandler.RoleBelongsToContext(role, context))
         {
             return OperationResult.NotFound("Role", roleId);
         }
 
+        // A Default role was provisioned from the product's template when the product was enabled
+        // for this organization. Its permissions are the organization's to customise; the role
+        // itself is not theirs to remove, because re-enabling the product would put it back and
+        // any group still expecting it would have been broken in the meantime.
+        if (role.RoleType == RoleType.Default)
+        {
+            return OperationResult.Conflict(
+                $"Role {roleId} is a Default role provisioned from template '{role.TemplateRoleId}' and " +
+                "cannot be deleted. Customise its permissions instead.");
+        }
+
+        // Only groups of this role's own organization can hold it — the grant validator enforces
+        // that — so naming them here cannot disclose another tenant's configuration.
         var assignedTo = view.GetGrantsOfRole(roleId).Select(grant => grant.GroupId).ToArray();
         if (assignedTo.Length > 0)
         {

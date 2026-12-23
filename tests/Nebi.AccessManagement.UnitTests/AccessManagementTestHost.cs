@@ -53,6 +53,9 @@ internal sealed class AccessManagementTestHost : IDisposable
 
     public const string NonAdministrator = "user-bidzina";
 
+    /// <summary>The platform administrator. Administers any organization; holds no product permission.</summary>
+    public const string PlatformAdministrator = "user-platform";
+
     public IAccessConfigurationReader Reader => _provider.GetRequiredService<IAccessConfigurationReader>();
 
     public T Handler<T>() where T : notnull => _provider.GetRequiredService<T>();

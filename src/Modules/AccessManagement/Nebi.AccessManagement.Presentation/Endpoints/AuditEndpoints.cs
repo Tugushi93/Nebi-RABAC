@@ -14,11 +14,11 @@ internal static class AuditEndpoints
             .WithTags("Access Management / Audit")
             .RequireAuthorization();
 
-        group.MapPost("/list", (HttpContext http, GetAuditHistoryBody body, GetAuditHistoryHandler handler)
+        group.MapGet("/", (HttpContext http, string productId, string organizationId, int? take, GetAuditHistoryHandler handler)
                 => EndpointSupport.ToResult(
                     handler.Handle(
-                        EndpointSupport.Context(http, body.ProductId, body.OrganizationId),
-                        body.Take ?? AccessManagementEndpoints.DefaultAuditPageSize)))
+                        EndpointSupport.Context(http, productId, organizationId),
+                        take ?? AccessManagementEndpoints.DefaultAuditPageSize)))
             .WithName("GetAuditHistory")
             .WithSummary("Reads the administrative change history, newest first.")
             .WithDescription(

@@ -67,7 +67,56 @@ internal static class AccessConfigurationValidator
         foreach (var role in draft.Roles)
         {
             Require(products, role.ProductId, $"Role({role.RoleId})", "product", errors);
+            Require(organizations, role.OrganizationId, $"Role({role.RoleId})", "organization", errors);
+
+            // A Default role must name the template it came from, and that template must belong
+            // to the same product. Provisioning finds an existing instance by this link, so a
+            // broken one would silently produce a second copy on the next activation.
+            if (role.RoleType == RoleType.Default && string.IsNullOrWhiteSpace(role.TemplateRoleId))
+            {
+                errors.Add($"Role({role.RoleId}): a Default role must name the template it was provisioned from.");
+            }
         }
+
+        var roleTemplates = draft.RoleTemplates.ToDictionary(t => t.TemplateRoleId, StringComparer.OrdinalIgnoreCase);
+        Unique(draft.RoleTemplates.Select(template => template.TemplateRoleId), "RoleTemplate", errors);
+
+        foreach (var role in draft.Roles.Where(role => role.TemplateRoleId is not null))
+        {
+            if (!roleTemplates.TryGetValue(role.TemplateRoleId!, out var template))
+            {
+                errors.Add($"Role({role.RoleId}): references template '{role.TemplateRoleId}', which does not exist.");
+            }
+            else if (!Matches(template.ProductId, role.ProductId))
+            {
+                errors.Add(
+                    $"Role({role.RoleId}): template '{role.TemplateRoleId}' belongs to product " +
+                    $"'{template.ProductId}' but the role belongs to '{role.ProductId}'.");
+            }
+        }
+
+        // One Default role per template per organization. Two would mean one of them is
+        // unreachable configuration nobody is maintaining.
+        var provisioned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var role in draft.Roles.Where(role => role.RoleType == RoleType.Default && role.TemplateRoleId is not null))
+        {
+            if (!provisioned.Add(role.TemplateRoleId + "" + role.OrganizationId))
+            {
+                errors.Add(
+                    $"Role({role.RoleId}): organization '{role.OrganizationId}' already has a Default role " +
+                    $"provisioned from template '{role.TemplateRoleId}'.");
+            }
+        }
+
+        ValidateRoleTemplatePermissions(draft, roleTemplates, permissions, errors);
+        ValidateOrganizationProducts(draft, organizations, products, errors);
+
+        foreach (var administrator in draft.PlatformAdministrators)
+        {
+            Require(users, administrator.UserId, $"PlatformAdministrator({administrator.UserId})", "user", errors);
+        }
+
+        Unique(draft.PlatformAdministrators.Select(a => a.UserId), "PlatformAdministrator", errors);
 
         foreach (var permission in draft.Permissions)
         {
@@ -214,6 +263,96 @@ internal static class AccessConfigurationValidator
                     $"{label}: group belongs to product '{group.ProductId}' but role belongs to " +
                     $"product '{role.ProductId}'.");
             }
+
+            // Organization isolation, at the same point and for the same reason. A grant is what
+            // actually gives access, so this is the invariant that stops one organization's
+            // configuration from reaching into another's. The handlers check it too; this is the
+            // one that cannot be forgotten.
+            if (!Matches(group.OrganizationId, role.OrganizationId))
+            {
+                errors.Add(
+                    $"{label}: group belongs to organization '{group.OrganizationId}' but role belongs to " +
+                    $"organization '{role.OrganizationId}'.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Template permission sets: same product-isolation rule as a real role, and no duplicates.
+    /// </summary>
+    /// <remarks>
+    /// A template is never evaluated, but it is copied into roles that are. An invalid template
+    /// would produce invalid roles on the next product activation, which is a worse failure
+    /// because it happens long after the mistake was made.
+    /// </remarks>
+    private static void ValidateRoleTemplatePermissions(
+        AccessConfigurationDraft draft,
+        IReadOnlyDictionary<string, RoleTemplate> templates,
+        IReadOnlyDictionary<string, Permission> permissions,
+        List<string> errors)
+    {
+        foreach (var template in draft.RoleTemplates)
+        {
+            Require(
+                new HashSet<string>(draft.Products.Select(product => product.ProductId), StringComparer.OrdinalIgnoreCase),
+                template.ProductId,
+                $"RoleTemplate({template.TemplateRoleId})",
+                "product",
+                errors);
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var link in draft.RoleTemplatePermissions)
+        {
+            var label = $"RoleTemplatePermission({link.TemplateRoleId} -> {link.PermissionKey})";
+
+            if (!templates.TryGetValue(link.TemplateRoleId, out var template))
+            {
+                errors.Add($"{label}: references template '{link.TemplateRoleId}', which does not exist.");
+                continue;
+            }
+
+            if (!permissions.TryGetValue(link.PermissionKey, out var permission))
+            {
+                errors.Add($"{label}: references permission '{link.PermissionKey}', which does not exist.");
+                continue;
+            }
+
+            if (!seen.Add(link.TemplateRoleId + "" + link.PermissionKey))
+            {
+                errors.Add($"{label}: duplicate assignment.");
+            }
+
+            if (!Matches(template.ProductId, permission.ProductId))
+            {
+                errors.Add(
+                    $"{label}: template belongs to product '{template.ProductId}' but permission belongs to " +
+                    $"product '{permission.ProductId}'.");
+            }
+        }
+    }
+
+    /// <summary>Which organization may use which product: both ends must exist, once each.</summary>
+    private static void ValidateOrganizationProducts(
+        AccessConfigurationDraft draft,
+        IReadOnlySet<string> organizations,
+        IReadOnlySet<string> products,
+        List<string> errors)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var link in draft.OrganizationProducts)
+        {
+            var label = $"OrganizationProduct({link.OrganizationId} -> {link.ProductId})";
+
+            Require(organizations, link.OrganizationId, label, "organization", errors);
+            Require(products, link.ProductId, label, "product", errors);
+
+            if (!seen.Add(link.OrganizationId + "" + link.ProductId))
+            {
+                errors.Add($"{label}: duplicate assignment.");
+            }
         }
     }
 
@@ -309,21 +448,6 @@ internal static class AccessConfigurationValidator
             if (string.IsNullOrWhiteSpace(scope.Value))
             {
                 errors.Add($"{label}: kind '{scope.Kind}' names a single entity and needs a value.");
-                continue;
-            }
-
-            // HolderGroup names a relation, not an entity, so there is no organization to check.
-            // What has to be true is that the relation is one the engine implements: an
-            // unrecognised selector would otherwise be stored and then silently reach nothing.
-            if (scope.Kind == ScopeKind.HolderGroup)
-            {
-                if (!HolderGroupSelectors.IsSupported(scope.Value))
-                {
-                    errors.Add(
-                        $"{label}: kind 'HolderGroup' does not support selector '{scope.Value}'. " +
-                        $"Supported: '{HolderGroupSelectors.MyUnits}'.");
-                }
-
                 continue;
             }
 

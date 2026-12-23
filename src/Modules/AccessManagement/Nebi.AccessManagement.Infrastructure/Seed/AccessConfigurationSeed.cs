@@ -24,6 +24,24 @@ public static class AccessConfigurationSeed
     /// <summary>The product that owns the administrative permission keys.</summary>
     public const string AccessProductId = AdministrativePermissions.AccessProductId;
 
+    // ---- Default Role template identifiers ---------------------------------------------------
+    //
+    // Stable, because provisioning uses them to recognise a Default role an organization already
+    // has. Renaming one would make the next product activation create a duplicate instead of
+    // finding the existing instance.
+
+    public const string HrManagerTemplate = "tmpl-hr-manager";
+    public const string HrViewerTemplate = "tmpl-hr-viewer";
+    public const string HrBrandReportingTemplate = "tmpl-hr-brand-reporting";
+    public const string CrmAdministratorTemplate = "tmpl-crm-administrator";
+    public const string CrmOperatorTemplate = "tmpl-crm-operator";
+    public const string ChatParticipantTemplate = "tmpl-chat-participant";
+
+    /// <summary>The Default role that makes someone an Organization Administrator.</summary>
+    public const string OrganizationAdministratorTemplate = AdministrativePermissions.OrganizationAdministratorTemplateId;
+
+    public const string AccessAuditorTemplate = "tmpl-access-auditor";
+
     public static AccessConfigurationTables Create() => new()
     {
         Revision = 0,
@@ -70,11 +88,29 @@ public static class AccessConfigurationSeed
             // Holds no administrative permission at all, for the unauthorised-admin tests.
             new User("user-bidzina", "Bidzina Saluashvili", EntityStatus.Active),
 
-            // HR scope demonstrators, one per Directory Group capability.
+            // HR scope demonstrators, one per Directory Group capability: a unit, a unit with
+            // its descendants, and a group that is not a unit at all.
             new User("user-rusudan", "Rusudan Chkheidze", EntityStatus.Active),
             new User("user-vano", "Vano Gogoladze", EntityStatus.Active),
+            new User("user-mindia", "Mindia Kapanadze", EntityStatus.Active),
+
+            // In no group, and kept because emp-a-eng-lead is linked to him: an employee who is
+            // a scope target and also has an account is a case worth having in the seed.
             new User("user-nodar", "Nodar Abuladze", EntityStatus.Active),
-            new User("user-mindia", "Mindia Kapanadze", EntityStatus.Active)
+
+            // The platform administrator. Deliberately a member of NO organization: platform
+            // authority is administrative and is not an organization membership, and this is the
+            // seed that proves the two are separate.
+            new User("user-platform", "Salome Platform-Operator", EntityStatus.Active)
+        ],
+
+        // The one tier above the organization. Explicit trusted configuration — a row, not a
+        // claim and not a name match. It confers administrative authority over every
+        // organization and no product permission anywhere: the decision engine never reads this
+        // table, so user-platform is refused crm.customer.list like any other stranger.
+        PlatformAdministrators =
+        [
+            new PlatformAdministrator("user-platform", EntityStatus.Active)
         ],
 
         OrganizationMemberships =
@@ -137,56 +173,206 @@ public static class AccessConfigurationSeed
             new Permission(AdministrativePermissions.AuditRead, AccessProductId, ScopeDimension.None, EntityStatus.Active)
         ],
 
+        // ---- the global Default Role catalogue ------------------------------------------------
+        //
+        // Templates are configuration, not authorization roles. No group may reference one and
+        // the engine never reads one; they exist to be copied into per-organization roles when a
+        // product is enabled. Editing a template changes what the NEXT organization gets and
+        // leaves every existing one exactly as its administrator left it.
+        RoleTemplates =
+        [
+            new RoleTemplate(HrManagerTemplate, "hr", "HR Manager"),
+            new RoleTemplate(HrViewerTemplate, "hr", "HR Viewer"),
+            new RoleTemplate(HrBrandReportingTemplate, "hr", "HR Brand Reporting"),
+
+            new RoleTemplate(CrmAdministratorTemplate, "crm", "CRM Administrator"),
+            new RoleTemplate(CrmOperatorTemplate, "crm", "CRM Operator"),
+
+            new RoleTemplate(ChatParticipantTemplate, "chat", "Chat Participant"),
+
+            new RoleTemplate(OrganizationAdministratorTemplate, AccessProductId, "Organization Administrator"),
+            new RoleTemplate(AccessAuditorTemplate, AccessProductId, "Access Auditor")
+        ],
+
+        RoleTemplatePermissions =
+        [
+            new RoleTemplatePermission(HrManagerTemplate, "hr.profile.read"),
+            new RoleTemplatePermission(HrManagerTemplate, "hr.employee.list"),
+            new RoleTemplatePermission(HrManagerTemplate, "hr.employee.read"),
+            new RoleTemplatePermission(HrManagerTemplate, "hr.employee.update"),
+            new RoleTemplatePermission(HrManagerTemplate, "hr.vacation.approve"),
+            new RoleTemplatePermission(HrManagerTemplate, "hr.report.read"),
+
+            new RoleTemplatePermission(HrViewerTemplate, "hr.profile.read"),
+            new RoleTemplatePermission(HrViewerTemplate, "hr.employee.list"),
+            new RoleTemplatePermission(HrViewerTemplate, "hr.employee.read"),
+
+            new RoleTemplatePermission(HrBrandReportingTemplate, "hr.brand-report.read"),
+
+            new RoleTemplatePermission(CrmAdministratorTemplate, "crm.customer.list"),
+            new RoleTemplatePermission(CrmAdministratorTemplate, "crm.customer.read"),
+            new RoleTemplatePermission(CrmAdministratorTemplate, "crm.customer.create"),
+            new RoleTemplatePermission(CrmAdministratorTemplate, "crm.customer.update"),
+
+            new RoleTemplatePermission(CrmOperatorTemplate, "crm.customer.list"),
+            new RoleTemplatePermission(CrmOperatorTemplate, "crm.customer.read"),
+
+            new RoleTemplatePermission(ChatParticipantTemplate, "chat.message.read"),
+            new RoleTemplatePermission(ChatParticipantTemplate, "chat.message.send"),
+
+            new RoleTemplatePermission(OrganizationAdministratorTemplate, AdministrativePermissions.DirectoryRead),
+            new RoleTemplatePermission(OrganizationAdministratorTemplate, AdministrativePermissions.GroupManage),
+            new RoleTemplatePermission(OrganizationAdministratorTemplate, AdministrativePermissions.RoleManage),
+            new RoleTemplatePermission(OrganizationAdministratorTemplate, AdministrativePermissions.PermissionManage),
+            new RoleTemplatePermission(OrganizationAdministratorTemplate, AdministrativePermissions.AssignmentManage),
+            new RoleTemplatePermission(OrganizationAdministratorTemplate, AdministrativePermissions.ScopeManage),
+            new RoleTemplatePermission(OrganizationAdministratorTemplate, AdministrativePermissions.AuditRead),
+
+            // Read without write: an auditor can see the configuration and its history, and
+            // change neither.
+            new RoleTemplatePermission(AccessAuditorTemplate, AdministrativePermissions.DirectoryRead),
+            new RoleTemplatePermission(AccessAuditorTemplate, AdministrativePermissions.AuditRead)
+        ],
+
+        // ---- which organization may use which product -----------------------------------------
+        //
+        // Chat is deliberately enabled for org-a only: a product one organization has and another
+        // does not is the case the whole OrganizationProduct relationship exists for.
+        //
+        // The access product is enabled everywhere, including for the disabled org-c. It carries
+        // the administrative permissions themselves, so making it a business subscription would
+        // make administration depend on the very thing administration is used to configure.
+        OrganizationProducts =
+        [
+            new OrganizationProduct("org-a", AccessProductId, EntityStatus.Active),
+            new OrganizationProduct("org-a", "hr", EntityStatus.Active),
+            new OrganizationProduct("org-a", "crm", EntityStatus.Active),
+            new OrganizationProduct("org-a", "chat", EntityStatus.Active),
+
+            new OrganizationProduct("org-b", AccessProductId, EntityStatus.Active),
+            new OrganizationProduct("org-b", "hr", EntityStatus.Active),
+            new OrganizationProduct("org-b", "crm", EntityStatus.Active),
+
+            new OrganizationProduct("org-c", AccessProductId, EntityStatus.Active)
+        ],
+
+        // ---- roles, owned by exactly one organization and one product -------------------------
+        //
+        // Every role below belongs to one organization. There is no shared role: the CRM
+        // Administrator of org-a and the CRM Administrator of org-b are different rows with
+        // different permission sets, and editing one cannot touch the other. That is the whole
+        // point of the OrganizationId.
+        //
+        // Default roles were provisioned from the templates above and name the template they came
+        // from, so re-enabling a product finds the existing instance instead of making a second.
         Roles =
         [
-            new Role("role-hr-manager", "HR Manager", "hr"),
-            new Role("role-hr-viewer", "HR Viewer", "hr"),
-            new Role("role-hr-brand-reporting", "HR Brand Reporting", "hr"),
-            new Role("role-crm-administrator", "CRM Administrator", "crm"),
-            new Role("role-crm-operator", "CRM Operator", "crm"),
-            new Role("role-chat-participant", "Chat Participant", "chat"),
-            new Role("role-access-manager", "Access Manager", AccessProductId),
-            new Role("role-access-auditor", "Access Auditor", AccessProductId)
+            // org-a
+            new Role("role-a-hr-manager", "HR Manager", "hr", "org-a", RoleType.Default, HrManagerTemplate),
+            new Role("role-a-hr-viewer", "HR Viewer", "hr", "org-a", RoleType.Default, HrViewerTemplate),
+            new Role("role-a-hr-brand-reporting", "HR Brand Reporting", "hr", "org-a", RoleType.Default, HrBrandReportingTemplate),
+            new Role("role-a-crm-administrator", "CRM Administrator", "crm", "org-a", RoleType.Default, CrmAdministratorTemplate),
+            new Role("role-a-crm-operator", "CRM Operator", "crm", "org-a", RoleType.Default, CrmOperatorTemplate),
+            new Role("role-a-chat-participant", "Chat Participant", "chat", "org-a", RoleType.Default, ChatParticipantTemplate),
+            new Role("role-a-access-admin", "Organization Administrator", AccessProductId, "org-a", RoleType.Default, OrganizationAdministratorTemplate),
+            new Role("role-a-access-auditor", "Access Auditor", AccessProductId, "org-a", RoleType.Default, AccessAuditorTemplate),
+
+            // A Custom role of org-a. The same name exists in org-b with a different permission
+            // set; the two are independent.
+            new Role("role-a-crm-sales-manager", "Sales Manager", "crm", "org-a", RoleType.Custom),
+
+            // org-b. No Chat role: Chat is not enabled for org-b.
+            new Role("role-b-hr-manager", "HR Manager", "hr", "org-b", RoleType.Default, HrManagerTemplate),
+            new Role("role-b-hr-viewer", "HR Viewer", "hr", "org-b", RoleType.Default, HrViewerTemplate),
+            new Role("role-b-hr-brand-reporting", "HR Brand Reporting", "hr", "org-b", RoleType.Default, HrBrandReportingTemplate),
+            new Role("role-b-crm-administrator", "CRM Administrator", "crm", "org-b", RoleType.Default, CrmAdministratorTemplate),
+            new Role("role-b-crm-operator", "CRM Operator", "crm", "org-b", RoleType.Default, CrmOperatorTemplate),
+            new Role("role-b-access-admin", "Organization Administrator", AccessProductId, "org-b", RoleType.Default, OrganizationAdministratorTemplate),
+            new Role("role-b-access-auditor", "Access Auditor", AccessProductId, "org-b", RoleType.Default, AccessAuditorTemplate),
+
+            new Role("role-b-crm-sales-manager", "Sales Manager", "crm", "org-b", RoleType.Custom)
         ],
 
         RolePermissions =
         [
-            new RolePermission("role-hr-manager", "hr.profile.read"),
-            new RolePermission("role-hr-manager", "hr.employee.list"),
-            new RolePermission("role-hr-manager", "hr.employee.read"),
-            new RolePermission("role-hr-manager", "hr.employee.update"),
-            new RolePermission("role-hr-manager", "hr.vacation.approve"),
-            new RolePermission("role-hr-manager", "hr.report.read"),
+            // --- org-a -------------------------------------------------------------------------
+            new RolePermission("role-a-hr-manager", "hr.profile.read"),
+            new RolePermission("role-a-hr-manager", "hr.employee.list"),
+            new RolePermission("role-a-hr-manager", "hr.employee.read"),
+            new RolePermission("role-a-hr-manager", "hr.employee.update"),
+            new RolePermission("role-a-hr-manager", "hr.vacation.approve"),
+            new RolePermission("role-a-hr-manager", "hr.report.read"),
 
-            new RolePermission("role-hr-viewer", "hr.profile.read"),
-            new RolePermission("role-hr-viewer", "hr.employee.list"),
-            new RolePermission("role-hr-viewer", "hr.employee.read"),
+            new RolePermission("role-a-hr-viewer", "hr.profile.read"),
+            new RolePermission("role-a-hr-viewer", "hr.employee.list"),
+            new RolePermission("role-a-hr-viewer", "hr.employee.read"),
 
-            new RolePermission("role-hr-brand-reporting", "hr.brand-report.read"),
+            new RolePermission("role-a-hr-brand-reporting", "hr.brand-report.read"),
 
-            new RolePermission("role-crm-administrator", "crm.customer.list"),
-            new RolePermission("role-crm-administrator", "crm.customer.read"),
-            new RolePermission("role-crm-administrator", "crm.customer.create"),
-            new RolePermission("role-crm-administrator", "crm.customer.update"),
+            new RolePermission("role-a-crm-administrator", "crm.customer.list"),
+            new RolePermission("role-a-crm-administrator", "crm.customer.read"),
+            new RolePermission("role-a-crm-administrator", "crm.customer.create"),
+            new RolePermission("role-a-crm-administrator", "crm.customer.update"),
 
-            new RolePermission("role-crm-operator", "crm.customer.list"),
-            new RolePermission("role-crm-operator", "crm.customer.read"),
+            new RolePermission("role-a-crm-operator", "crm.customer.list"),
+            new RolePermission("role-a-crm-operator", "crm.customer.read"),
 
-            new RolePermission("role-chat-participant", "chat.message.read"),
-            new RolePermission("role-chat-participant", "chat.message.send"),
+            new RolePermission("role-a-chat-participant", "chat.message.read"),
+            new RolePermission("role-a-chat-participant", "chat.message.send"),
 
-            new RolePermission("role-access-manager", AdministrativePermissions.DirectoryRead),
-            new RolePermission("role-access-manager", AdministrativePermissions.GroupManage),
-            new RolePermission("role-access-manager", AdministrativePermissions.RoleManage),
-            new RolePermission("role-access-manager", AdministrativePermissions.PermissionManage),
-            new RolePermission("role-access-manager", AdministrativePermissions.AssignmentManage),
-            new RolePermission("role-access-manager", AdministrativePermissions.ScopeManage),
-            new RolePermission("role-access-manager", AdministrativePermissions.AuditRead),
+            new RolePermission("role-a-access-admin", AdministrativePermissions.DirectoryRead),
+            new RolePermission("role-a-access-admin", AdministrativePermissions.GroupManage),
+            new RolePermission("role-a-access-admin", AdministrativePermissions.RoleManage),
+            new RolePermission("role-a-access-admin", AdministrativePermissions.PermissionManage),
+            new RolePermission("role-a-access-admin", AdministrativePermissions.AssignmentManage),
+            new RolePermission("role-a-access-admin", AdministrativePermissions.ScopeManage),
+            new RolePermission("role-a-access-admin", AdministrativePermissions.AuditRead),
 
-            // Read without write: an auditor can see the configuration and its history, and
-            // change neither.
-            new RolePermission("role-access-auditor", AdministrativePermissions.DirectoryRead),
-            new RolePermission("role-access-auditor", AdministrativePermissions.AuditRead)
+            new RolePermission("role-a-access-auditor", AdministrativePermissions.DirectoryRead),
+            new RolePermission("role-a-access-auditor", AdministrativePermissions.AuditRead),
+
+            // The Sales Manager of org-a: read, create and update.
+            new RolePermission("role-a-crm-sales-manager", "crm.customer.read"),
+            new RolePermission("role-a-crm-sales-manager", "crm.customer.create"),
+            new RolePermission("role-a-crm-sales-manager", "crm.customer.update"),
+
+            // --- org-b -------------------------------------------------------------------------
+            new RolePermission("role-b-hr-manager", "hr.profile.read"),
+            new RolePermission("role-b-hr-manager", "hr.employee.list"),
+            new RolePermission("role-b-hr-manager", "hr.employee.read"),
+            new RolePermission("role-b-hr-manager", "hr.employee.update"),
+            new RolePermission("role-b-hr-manager", "hr.vacation.approve"),
+            new RolePermission("role-b-hr-manager", "hr.report.read"),
+
+            new RolePermission("role-b-hr-viewer", "hr.profile.read"),
+            new RolePermission("role-b-hr-viewer", "hr.employee.list"),
+            new RolePermission("role-b-hr-viewer", "hr.employee.read"),
+
+            new RolePermission("role-b-hr-brand-reporting", "hr.brand-report.read"),
+
+            new RolePermission("role-b-crm-administrator", "crm.customer.list"),
+            new RolePermission("role-b-crm-administrator", "crm.customer.read"),
+            new RolePermission("role-b-crm-administrator", "crm.customer.create"),
+            new RolePermission("role-b-crm-administrator", "crm.customer.update"),
+
+            new RolePermission("role-b-crm-operator", "crm.customer.list"),
+            new RolePermission("role-b-crm-operator", "crm.customer.read"),
+
+            new RolePermission("role-b-access-admin", AdministrativePermissions.DirectoryRead),
+            new RolePermission("role-b-access-admin", AdministrativePermissions.GroupManage),
+            new RolePermission("role-b-access-admin", AdministrativePermissions.RoleManage),
+            new RolePermission("role-b-access-admin", AdministrativePermissions.PermissionManage),
+            new RolePermission("role-b-access-admin", AdministrativePermissions.AssignmentManage),
+            new RolePermission("role-b-access-admin", AdministrativePermissions.ScopeManage),
+            new RolePermission("role-b-access-admin", AdministrativePermissions.AuditRead),
+
+            new RolePermission("role-b-access-auditor", AdministrativePermissions.DirectoryRead),
+            new RolePermission("role-b-access-auditor", AdministrativePermissions.AuditRead),
+
+            // The Sales Manager of org-b carries a DIFFERENT set from the one in org-a: same
+            // name, independent role, and neither administrator can change the other.
+            new RolePermission("role-b-crm-sales-manager", "crm.customer.list"),
+            new RolePermission("role-b-crm-sales-manager", "crm.customer.read")
         ],
 
         Groups =
@@ -202,7 +388,6 @@ public static class AccessConfigurationSeed
             new Group("grp-b-crm-admins", "CRM Administrators (B)", "crm", "org-b"),
             new Group("grp-a-hr-eng-unit", "HR for Engineering only (A)", "hr", "org-a"),
             new Group("grp-a-hr-eng-tree", "HR for Engineering and below (A)", "hr", "org-a"),
-            new Group("grp-a-hr-holder", "HR for my own units (A)", "hr", "org-a"),
             new Group("grp-a-hr-leadership", "HR for the leadership circle (A)", "hr", "org-a"),
 
             new Group("grp-a-chat-users", "Chat Users (A)", "chat", "org-a"),
@@ -242,7 +427,6 @@ public static class AccessConfigurationSeed
 
             new UserGroup("user-rusudan", "grp-a-hr-eng-unit"),
             new UserGroup("user-vano", "grp-a-hr-eng-tree"),
-            new UserGroup("user-nodar", "grp-a-hr-holder"),
             new UserGroup("user-mindia", "grp-a-hr-leadership"),
 
             new UserGroup("user-keti", "grp-a-access-managers"),
@@ -251,32 +435,31 @@ public static class AccessConfigurationSeed
 
         GroupRoles =
         [
-            new GroupRole("grant-a-hr-manager", "grp-a-hr-managers", "role-hr-manager"),
+            new GroupRole("grant-a-hr-manager", "grp-a-hr-managers", "role-a-hr-manager"),
 
             // The same group also holds a second role: one group, several roles.
-            new GroupRole("grant-a-hr-brand-reporting", "grp-a-hr-managers", "role-hr-brand-reporting"),
+            new GroupRole("grant-a-hr-brand-reporting", "grp-a-hr-managers", "role-a-hr-brand-reporting"),
 
-            new GroupRole("grant-a-hr-manager-unscoped", "grp-a-hr-managers-unscoped", "role-hr-manager"),
-            new GroupRole("grant-a-hr-viewer", "grp-a-hr-viewers", "role-hr-viewer"),
-            new GroupRole("grant-a-hr-self", "grp-a-hr-self-service", "role-hr-viewer"),
-            new GroupRole("grant-a-hr-dormant", "grp-a-hr-dormant", "role-hr-manager"),
+            new GroupRole("grant-a-hr-manager-unscoped", "grp-a-hr-managers-unscoped", "role-a-hr-manager"),
+            new GroupRole("grant-a-hr-viewer", "grp-a-hr-viewers", "role-a-hr-viewer"),
+            new GroupRole("grant-a-hr-self", "grp-a-hr-self-service", "role-a-hr-viewer"),
+            new GroupRole("grant-a-hr-dormant", "grp-a-hr-dormant", "role-a-hr-manager"),
 
-            new GroupRole("grant-b-hr-manager", "grp-b-hr-managers", "role-hr-manager"),
-            new GroupRole("grant-b-hr-brand-reporting", "grp-b-hr-managers", "role-hr-brand-reporting"),
+            new GroupRole("grant-b-hr-manager", "grp-b-hr-managers", "role-b-hr-manager"),
+            new GroupRole("grant-b-hr-brand-reporting", "grp-b-hr-managers", "role-b-hr-brand-reporting"),
 
-            new GroupRole("grant-a-crm-admin", "grp-a-crm-admins", "role-crm-administrator"),
-            new GroupRole("grant-a-crm-operator", "grp-a-crm-operators", "role-crm-operator"),
-            new GroupRole("grant-b-crm-admin", "grp-b-crm-admins", "role-crm-administrator"),
+            new GroupRole("grant-a-crm-admin", "grp-a-crm-admins", "role-a-crm-administrator"),
+            new GroupRole("grant-a-crm-operator", "grp-a-crm-operators", "role-a-crm-operator"),
+            new GroupRole("grant-b-crm-admin", "grp-b-crm-admins", "role-b-crm-administrator"),
 
-            new GroupRole("grant-a-hr-eng-unit", "grp-a-hr-eng-unit", "role-hr-manager"),
-            new GroupRole("grant-a-hr-eng-tree", "grp-a-hr-eng-tree", "role-hr-manager"),
-            new GroupRole("grant-a-hr-holder", "grp-a-hr-holder", "role-hr-manager"),
-            new GroupRole("grant-a-hr-leadership", "grp-a-hr-leadership", "role-hr-manager"),
+            new GroupRole("grant-a-hr-eng-unit", "grp-a-hr-eng-unit", "role-a-hr-manager"),
+            new GroupRole("grant-a-hr-eng-tree", "grp-a-hr-eng-tree", "role-a-hr-manager"),
+            new GroupRole("grant-a-hr-leadership", "grp-a-hr-leadership", "role-a-hr-manager"),
 
-            new GroupRole("grant-a-chat", "grp-a-chat-users", "role-chat-participant"),
+            new GroupRole("grant-a-chat", "grp-a-chat-users", "role-a-chat-participant"),
 
-            new GroupRole("grant-a-access-manager", "grp-a-access-managers", "role-access-manager"),
-            new GroupRole("grant-b-access-manager", "grp-b-access-managers", "role-access-manager")
+            new GroupRole("grant-a-access-manager", "grp-a-access-managers", "role-a-access-admin"),
+            new GroupRole("grant-b-access-manager", "grp-b-access-managers", "role-b-access-admin")
         ],
 
         ScopeAssignments =
@@ -302,9 +485,6 @@ public static class AccessConfigurationSeed
             // The same unit including everything beneath it. Identical mechanism, different
             // prepared group: the directory put Platform's people in this one.
             new ScopeAssignment("scope-a-hr-eng-tree", "grant-a-hr-eng-tree", ScopeKind.DirectoryGroup, "dg-a-engineering-tree"),
-
-            // Reach that follows the holder instead of being written down.
-            new ScopeAssignment("scope-a-hr-holder", "grant-a-hr-holder", ScopeKind.HolderGroup, HolderGroupSelectors.MyUnits),
 
             // A group that is not a unit at all.
             new ScopeAssignment("scope-a-hr-leadership", "grant-a-hr-leadership", ScopeKind.DirectoryGroup, "dg-a-leadership"),

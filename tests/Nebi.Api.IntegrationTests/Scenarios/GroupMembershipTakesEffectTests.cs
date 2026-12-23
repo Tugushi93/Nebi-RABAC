@@ -34,6 +34,7 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
 {
     private const string CrmOperators = "grp-a-crm-operators";
     private const string Members = "/api/access-management/groups";
+    private const string Context = "?productId=crm&organizationId=org-a";
 
     private readonly DevelopmentIdentityTestEnvironment _environment = new();
 
@@ -61,8 +62,8 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
 
         // 2. An administrator puts him in a group that carries crm.customer.list.
         var added = await AdminAsync(
-            Members + "/add-member",
-            new { productId = "crm", organizationId = "org-a", groupId = CrmOperators, userId = "user-bidzina" });
+            HttpMethod.Put,
+            Members + "/" + CrmOperators + "/members/user-bidzina" + Context);
 
         Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
 
@@ -75,8 +76,8 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
         // 4. Removing the membership refuses it again, just as immediately. An unexpired token
         //    does not keep revoked access alive.
         var removed = await AdminAsync(
-            Members + "/remove-member",
-            new { productId = "crm", organizationId = "org-a", groupId = CrmOperators, userId = "user-bidzina" });
+            HttpMethod.Delete,
+            Members + "/" + CrmOperators + "/members/user-bidzina" + Context);
 
         Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
 
@@ -130,13 +131,12 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
         return (body.GetProperty("allowed").GetBoolean(), body.GetProperty("reason").GetString()!);
     }
 
-    private Task<HttpResponseMessage> AdminAsync(string path, object content)
+    private Task<HttpResponseMessage> AdminAsync(HttpMethod method, string path)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, path);
+        // Membership is a relationship addressed by its two ends, so there is no body to send.
+        var request = new HttpRequestMessage(method, path);
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _administrator);
-
-        request.Content = JsonContent.Create(content);
 
         return _environment.Client.SendAsync(request);
     }

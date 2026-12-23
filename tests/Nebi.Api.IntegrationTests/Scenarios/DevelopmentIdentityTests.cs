@@ -20,7 +20,7 @@ namespace Nebi.Api.IntegrationTests.Scenarios;
 public class DevelopmentIdentityTests : IAsyncLifetime
 {
     /// <summary>A bearer-protected endpoint that answers from the caller's identity alone.</summary>
-    private const string Organizations = "/api/access-management/organizations/list";
+    private const string Organizations = "/api/access-management/organizations";
 
     private readonly DevelopmentIdentityTestEnvironment _environment = new();
 
@@ -140,7 +140,7 @@ public class DevelopmentIdentityTests : IAsyncLifetime
     [Fact]
     public async Task A_request_without_a_token_is_still_refused()
     {
-        var response = await _environment.Client.PostAsync(Organizations, EmptyBody());
+        var response = await _environment.Client.GetAsync(Organizations);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -187,14 +187,12 @@ public class DevelopmentIdentityTests : IAsyncLifetime
 
     private Task<HttpResponseMessage> SendAsync(string path, DevelopmentTokenResponse token)
     {
-        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = EmptyBody() };
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
 
         request.Headers.Authorization = new AuthenticationHeaderValue(token.TokenType, token.AccessToken);
 
         return _environment.Client.SendAsync(request);
     }
-
-    private static StringContent EmptyBody() => new("{}", Encoding.UTF8, "application/json");
 
     /// <summary>The token's payload, decoded without validating it: these tests read, not trust.</summary>
     private static JsonElement Claims(string accessToken)

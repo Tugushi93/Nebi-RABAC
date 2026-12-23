@@ -12,8 +12,9 @@ namespace Nebi.AccessManagement.Presentation.Endpoints;
 /// </summary>
 /// <remarks>
 /// Group membership is the only way a user comes to hold anything, so it is the surface where
-/// access is actually given and taken away. It has its own group here rather than sitting under
-/// Users or Groups because that is what someone looks for when they need to grant or revoke.
+/// access is actually given and taken away. It is addressed as a relationship between the two
+/// ends — <c>/groups/{groupId}/members/{userId}</c> — and configured with <c>PUT</c> and
+/// <c>DELETE</c>, which is what makes adding an existing member harmless rather than an error.
 /// </remarks>
 internal static class GroupMembershipEndpoints
 {
@@ -24,9 +25,9 @@ internal static class GroupMembershipEndpoints
             .WithTags("Access Management / Group Memberships")
             .RequireAuthorization();
 
-        group.MapPost("/list-members", (HttpContext http, ListGroupMembersBody body, GetGroupMembersHandler handler)
+        group.MapGet("/{groupId}/members", (HttpContext http, string groupId, string productId, string organizationId, GetGroupMembersHandler handler)
                 => EndpointSupport.ToResult(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.GroupId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), groupId)))
             .WithName("ListGroupMembers")
             .WithSummary("Lists the members of a group.")
             .WithDescription(
@@ -39,9 +40,9 @@ internal static class GroupMembershipEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/add-member", (HttpContext http, AddGroupMemberBody body, AddGroupMemberHandler handler)
+        group.MapPut("/{groupId}/members/{userId}", (HttpContext http, string groupId, string userId, string productId, string organizationId, AddGroupMemberHandler handler)
                 => EndpointSupport.ToNoContent(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.GroupId, body.UserId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), groupId, userId)))
             .WithName("AddGroupMember")
             .WithSummary("Adds a user to a group.")
             .WithDescription(
@@ -59,9 +60,9 @@ internal static class GroupMembershipEndpoints
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status409Conflict);
 
-        group.MapPost("/remove-member", (HttpContext http, RemoveGroupMemberBody body, RemoveGroupMemberHandler handler)
+        group.MapDelete("/{groupId}/members/{userId}", (HttpContext http, string groupId, string userId, string productId, string organizationId, RemoveGroupMemberHandler handler)
                 => EndpointSupport.ToNoContent(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.GroupId, body.UserId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), groupId, userId)))
             .WithName("RemoveGroupMember")
             .WithSummary("Removes a user from a group.")
             .WithDescription(

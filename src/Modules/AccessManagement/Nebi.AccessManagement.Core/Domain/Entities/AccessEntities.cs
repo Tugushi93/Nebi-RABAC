@@ -67,17 +67,7 @@ public enum ScopeKind
     Brand = 5,
 
     /// <summary>Every brand of the organization the grant belongs to.</summary>
-    AllBrandsOfOrganization = 6,
-
-    /// <summary>
-    /// Every employee who shares a Directory Group with the holder of the grant.
-    /// </summary>
-    /// <remarks>
-    /// The reach follows the caller rather than being written down: one row covers whoever is in
-    /// the caller's units today, and it needs no edit when somebody moves. The value selects
-    /// which relation is meant; <c>my_units</c> is the only one defined.
-    /// </remarks>
-    HolderGroup = 7
+    AllBrandsOfOrganization = 6
 }
 
 /// <summary>
@@ -100,22 +90,12 @@ public enum DirectoryGroupKind
     OrganizationalUnitWithDescendants = 3
 }
 
-/// <summary>The relations a <see cref="ScopeKind.HolderGroup"/> row may select.</summary>
-public static class HolderGroupSelectors
-{
-    /// <summary>The Directory Groups the holder is a member of.</summary>
-    public const string MyUnits = "my_units";
-
-    public static bool IsSupported(string? value)
-        => string.Equals(value, MyUnits, StringComparison.OrdinalIgnoreCase);
-}
-
 public static class ScopeKinds
 {
     public static ScopeDimension DimensionOf(ScopeKind kind) => kind switch
     {
         ScopeKind.Person or ScopeKind.DirectoryGroup or ScopeKind.EveryoneInOrganization
-            or ScopeKind.Self or ScopeKind.HolderGroup
+            or ScopeKind.Self
             => ScopeDimension.Person,
         ScopeKind.Brand or ScopeKind.AllBrandsOfOrganization
             => ScopeDimension.Brand,
@@ -123,7 +103,7 @@ public static class ScopeKinds
     };
 
     public static bool RequiresValue(ScopeKind kind)
-        => kind is ScopeKind.Person or ScopeKind.DirectoryGroup or ScopeKind.Brand or ScopeKind.HolderGroup;
+        => kind is ScopeKind.Person or ScopeKind.DirectoryGroup or ScopeKind.Brand;
 }
 
 // ---- who ---------------------------------------------------------------------------------------
@@ -166,7 +146,81 @@ public sealed record Permission(
     EntityStatus Status);
 
 /// <summary>A flat, named list of permission keys, owned by one product.</summary>
-public sealed record Role(string RoleId, string Name, string ProductId);
+/// <summary>Whether a role was provisioned from a product template or built by an administrator.</summary>
+public enum RoleType
+{
+    /// <summary>
+    /// Provisioned from a <see cref="RoleTemplate"/> when the product was enabled for the
+    /// organization. Its permissions may be customised; the role itself may not be deleted.
+    /// </summary>
+    Default = 1,
+
+    /// <summary>Created by an administrator. Deletable, subject to the assignment constraint.</summary>
+    Custom = 2
+}
+
+/// <summary>
+/// A role: a named set of permissions of one product, owned by one organization.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <paramref name="OrganizationId"/> is the whole of the tenant boundary for roles. Without it a
+/// role is shared, and an administrator of one organization editing it changes what another
+/// organization's users may do — which is exactly the defect this field exists to close.
+/// </para>
+/// <para>
+/// <paramref name="TemplateRoleId"/> records which <see cref="RoleTemplate"/> a Default role was
+/// provisioned from. It is how re-enabling a product finds the existing instance instead of
+/// creating a second one, and it is never read when a decision is made.
+/// </para>
+/// </remarks>
+public sealed record Role(
+    string RoleId,
+    string Name,
+    string ProductId,
+    string OrganizationId,
+    RoleType RoleType = RoleType.Custom,
+    string? TemplateRoleId = null);
+
+/// <summary>
+/// A product's Default Role catalogue: the template a per-organization role is provisioned from.
+/// </summary>
+/// <remarks>
+/// Platform-owned and global. A template is configuration, not an authorization role: no group
+/// may reference one, and the engine never reads one. Editing a template changes what future
+/// provisioning produces and leaves every existing organization role alone.
+/// </remarks>
+public sealed record RoleTemplate(string TemplateRoleId, string ProductId, string Name);
+
+public sealed record RoleTemplatePermission(string TemplateRoleId, string PermissionKey);
+
+/// <summary>
+/// Whether one organization may use one product.
+/// </summary>
+/// <remarks>
+/// Both halves must hold for business access: the product must be globally active, and this row
+/// must exist and be active. Disabling the row denies authorization immediately and deletes
+/// nothing, so re-enabling restores the configuration exactly as it was.
+/// </remarks>
+public sealed record OrganizationProduct(string OrganizationId, string ProductId, EntityStatus Status);
+
+/// <summary>
+/// A user holding platform administrative authority.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The one tier above the organization. It is explicit trusted configuration — a row in the
+/// store, not a claim, a name match or a caller-supplied flag — and only another platform
+/// administrator can write it.
+/// </para>
+/// <para>
+/// It confers <b>administrative</b> authority over every organization. It confers no product
+/// business permission whatsoever: the decision engine never reads this table, so a platform
+/// administrator reaches HR, CRM or Chat only through an ordinary group of an organization they
+/// belong to, like anybody else.
+/// </para>
+/// </remarks>
+public sealed record PlatformAdministrator(string UserId, EntityStatus Status);
 
 public sealed record RolePermission(string RoleId, string PermissionKey);
 
@@ -231,8 +285,8 @@ public sealed record DirectoryGroupMember(string DirectoryGroupId, string Employ
 /// </summary>
 /// <remarks>
 /// <paramref name="UserId"/> links the employee record to a platform user. It is optional because
-/// not every employee has an account, and it is what <see cref="ScopeKind.Self"/> and
-/// <see cref="ScopeKind.HolderGroup"/> resolve through.
+/// not every employee has an account, and it is what <see cref="ScopeKind.Self"/> resolves
+/// through.
 /// </remarks>
 public sealed record Employee(
     string EmployeeId,

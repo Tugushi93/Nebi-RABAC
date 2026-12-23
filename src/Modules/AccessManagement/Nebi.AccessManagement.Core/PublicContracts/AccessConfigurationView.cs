@@ -46,8 +46,10 @@ public sealed class AccessConfigurationView
     private readonly FrozenDictionary<string, Department> _departments;
     private readonly FrozenDictionary<string, DirectoryGroup> _directoryGroups;
     private readonly FrozenSet<string> _directoryGroupMembers;
-    private readonly FrozenDictionary<string, string[]> _directoryGroupsByEmployee;
-    private readonly FrozenDictionary<string, Employee> _employeesByUser;
+    private readonly FrozenDictionary<string, OrganizationProduct> _organizationProducts;
+    private readonly FrozenDictionary<string, RoleTemplate> _roleTemplates;
+    private readonly FrozenDictionary<string, string[]> _permissionsByTemplate;
+    private readonly FrozenDictionary<string, PlatformAdministrator> _platformAdministrators;
 
     private readonly FrozenDictionary<string, GrantView[]> _grantsByUser;
     private readonly FrozenDictionary<string, string[]> _membersByGroup;
@@ -77,13 +79,17 @@ public sealed class AccessConfigurationView
             .Select(member => DirectoryMemberKey(member.DirectoryGroupId, member.EmployeeId))
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-        _directoryGroupsByEmployee = GroupBy(
-            tables.DirectoryGroupMembers, member => member.EmployeeId, member => member.DirectoryGroupId);
+        _organizationProducts = tables.OrganizationProducts.ToFrozenDictionary(
+            link => MembershipKey(link.OrganizationId, link.ProductId),
+            link => link,
+            StringComparer.OrdinalIgnoreCase);
 
-        _employeesByUser = tables.Employees
-            .Where(employee => !string.IsNullOrWhiteSpace(employee.UserId))
-            .GroupBy(employee => employee.UserId!, StringComparer.OrdinalIgnoreCase)
-            .ToFrozenDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        _roleTemplates = Index(tables.RoleTemplates, template => template.TemplateRoleId);
+
+        _permissionsByTemplate = GroupBy(
+            tables.RoleTemplatePermissions, link => link.TemplateRoleId, link => link.PermissionKey);
+
+        _platformAdministrators = Index(tables.PlatformAdministrators, administrator => administrator.UserId);
 
         _memberships = tables.OrganizationMemberships.ToFrozenDictionary(
             membership => MembershipKey(membership.UserId, membership.OrganizationId),
@@ -166,22 +172,6 @@ public sealed class AccessConfigurationView
            employeeId is not null &&
            _directoryGroupMembers.Contains(DirectoryMemberKey(directoryGroupId, employeeId));
 
-    /// <summary>The Directory Groups one employee belongs to.</summary>
-    public IReadOnlyList<string> GetDirectoryGroupsOfEmployee(string? employeeId)
-        => employeeId is not null && _directoryGroupsByEmployee.TryGetValue(employeeId, out var groups)
-            ? groups
-            : [];
-
-    /// <summary>
-    /// The employee record linked to a platform user, if there is one.
-    /// </summary>
-    /// <remarks>
-    /// Not every user has an employee record, and not every employee has a user. Self and
-    /// HolderGroup scope both resolve through this link and reach nothing without it.
-    /// </remarks>
-    public Employee? FindEmployeeByUserId(string? userId)
-        => userId is not null && _employeesByUser.TryGetValue(userId, out var employee) ? employee : null;
-
     /// <summary>True only for a membership row that exists and is active.</summary>
     public bool IsActiveMember(string? userId, string? organizationId)
         => userId is not null &&
@@ -202,7 +192,68 @@ public sealed class AccessConfigurationView
         => _groups.Values.Where(group =>
             Matches(group.ProductId, productId) && Matches(group.OrganizationId, organizationId));
 
-    public IEnumerable<Role> GetRoles(string productId) => _roles.Values.Where(role => Matches(role.ProductId, productId));
+    /// <summary>
+    /// The roles of one product owned by one organization.
+    /// </summary>
+    /// <remarks>
+    /// The organization is part of the query rather than a filter the caller is trusted to apply.
+    /// A role of another organization is never returned, so it cannot be read, renamed, deleted or
+    /// have its permissions changed through any operation that starts here.
+    /// </remarks>
+    public IEnumerable<Role> GetRoles(string productId, string organizationId)
+        => _roles.Values.Where(role =>
+            Matches(role.ProductId, productId) && Matches(role.OrganizationId, organizationId));
+
+    /// <summary>Every role of one organization, across products. For platform reads only.</summary>
+    public IEnumerable<Role> GetRolesOfOrganization(string organizationId)
+        => _roles.Values.Where(role => Matches(role.OrganizationId, organizationId));
+
+    /// <summary>
+    /// True when the product is both globally active and enabled for this organization.
+    /// </summary>
+    /// <remarks>
+    /// Both halves are required. A globally retired product authorizes nobody anywhere; a product
+    /// an organization was never given authorizes nobody there, however complete the rest of the
+    /// RBAC chain is.
+    /// </remarks>
+    public bool IsProductEnabledForOrganization(string? organizationId, string? productId)
+        => organizationId is not null &&
+           productId is not null &&
+           FindProduct(productId) is { Status: EntityStatus.Active } &&
+           _organizationProducts.TryGetValue(MembershipKey(organizationId, productId), out var link) &&
+           link.Status == EntityStatus.Active;
+
+    /// <summary>The organization-product row as configured, active or not.</summary>
+    public OrganizationProduct? FindOrganizationProduct(string? organizationId, string? productId)
+        => organizationId is not null && productId is not null
+            ? _organizationProducts.GetValueOrDefault(MembershipKey(organizationId, productId))
+            : null;
+
+    public IEnumerable<OrganizationProduct> GetOrganizationProducts(string organizationId)
+        => _organizationProducts.Values.Where(link => Matches(link.OrganizationId, organizationId));
+
+    public RoleTemplate? FindRoleTemplate(string? templateRoleId) => Get(_roleTemplates, templateRoleId);
+
+    public IEnumerable<RoleTemplate> GetRoleTemplates(string productId)
+        => _roleTemplates.Values.Where(template => Matches(template.ProductId, productId));
+
+    public IReadOnlyList<string> GetRoleTemplatePermissions(string templateRoleId)
+        => _permissionsByTemplate.TryGetValue(templateRoleId, out var keys) ? keys : [];
+
+    /// <summary>
+    /// True only for a platform administrator row that exists and is active.
+    /// </summary>
+    /// <remarks>
+    /// Read by the administrative authorizer and by nothing else. The decision engine does not
+    /// call this: platform authority is administrative and confers no product permission.
+    /// </remarks>
+    public bool IsPlatformAdministrator(string? userId)
+        => userId is not null &&
+           _platformAdministrators.TryGetValue(userId, out var administrator) &&
+           administrator.Status == EntityStatus.Active &&
+           FindUser(userId) is { Status: EntityStatus.Active };
+
+    public IEnumerable<PlatformAdministrator> GetPlatformAdministrators() => _platformAdministrators.Values;
 
     public IEnumerable<Permission> GetPermissions(string productId)
         => _permissions.Values.Where(permission => Matches(permission.ProductId, productId));
@@ -239,6 +290,17 @@ public sealed class AccessConfigurationView
         {
             if (!_groups.TryGetValue(groupRole.GroupId, out var group) ||
                 !_roles.TryGetValue(groupRole.RoleId, out var role))
+            {
+                continue;
+            }
+
+            // Ownership, re-checked where the grant is actually resolved. Validation refuses to
+            // publish a grant whose group and role disagree, so this can only fire if something
+            // bypassed it — and then the grant is dropped rather than honoured. A grant is the
+            // unit that gives access; this is the last place to be sure it gives it inside one
+            // organization and one product.
+            if (!Matches(group.OrganizationId, role.OrganizationId) ||
+                !Matches(group.ProductId, role.ProductId))
             {
                 continue;
             }

@@ -75,20 +75,39 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
     }
 
     /// <summary>
-    /// An Access Management use case call: POST to the action, with the whole input as one body.
+    /// An Access Management call against its REST surface.
     /// </summary>
-    /// <param name="action">The path under <c>/api/access-management</c>, such as "/groups/create".</param>
-    public HttpRequestMessage AdminPost(
-        string action,
+    /// <param name="route">
+    /// The path under <c>/api/access-management</c>, such as "/groups" or
+    /// "/groups/grp-x/members/user-y".
+    /// </param>
+    /// <param name="query">
+    /// The context, and anything else the route takes as a query parameter. Build it with
+    /// <see cref="Context"/>. Reads take no body at all.
+    /// </param>
+    public HttpRequestMessage AdminCall(
+        HttpMethod method,
+        string route,
+        string query = "",
         object? body = null,
         string actor = "user-keti",
         string organizations = "org-a")
         => AdminRequest(
-            HttpMethod.Post,
-            "/api/access-management" + action,
+            method,
+            "/api/access-management" + route + (query.Length > 0 ? "?" + query : string.Empty),
             actor,
             organizations,
             body is null ? null : Json(body));
+
+    /// <summary>
+    /// The product and organization an administrative call runs in, as a query string.
+    /// </summary>
+    /// <remarks>
+    /// Every Access Management route carries the context this way, reads and writes alike, so a
+    /// GET never needs a body to say what it is reading.
+    /// </remarks>
+    public static string Context(string productId, string organizationId, string? extra = null)
+        => $"productId={productId}&organizationId={organizationId}" + (extra is null ? string.Empty : "&" + extra);
 
     /// <summary>Asks the decision endpoint over HTTP, exactly as a product gateway does.</summary>
     public async Task<DecisionAnswer> DecideAsync(

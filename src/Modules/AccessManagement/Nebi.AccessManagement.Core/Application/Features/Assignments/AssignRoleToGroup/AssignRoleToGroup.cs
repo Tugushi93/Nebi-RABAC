@@ -51,7 +51,7 @@ internal sealed class AssignRoleToGroupHandler
         }
 
         var role = view.FindRole(request.RoleId);
-        if (role is null || !UpdateRoleHandler.Same(role.ProductId, context.ProductId))
+        if (role is null || !UpdateRoleHandler.RoleBelongsToContext(role, context))
         {
             return OperationResult<GrantResponse>.NotFound("Role", request.RoleId);
         }

@@ -53,6 +53,26 @@ Three properties hold the design together:
 3. **Access is not in the token.** A token says who the caller is; the configuration says what
    they may do. Granting and revoking therefore take effect on the next decision, with no reissue
    and no wait for a lifetime to expire.
+4. **Everything operational is owned by one organization and one product.** Groups, roles,
+   role permissions, grants and scope rows all carry that pair, and every lookup is keyed on it.
+   An administrator of one organization cannot read, edit or even discover another's
+   configuration.
+
+### Two administrative tiers
+
+| Tier | Held as | Scope of authority |
+|------|---------|--------------------|
+| **Platform Administrator** | an explicit `PlatformAdministrator` row in the configuration | administers **every** organization without belonging to any: creates them, enables and disables their products, appoints and revokes their administrators, manages the global Default Role templates, reads the audit across all of them |
+| **Organization Administrator** | the `access.*` keys through an ordinary group of the `access` product, in **one** organization | every product **enabled for** that organization: groups, membership, Custom Roles, customising their own Default Roles, assignments, HR scope, their own audit |
+
+Platform authority is **administrative only**. The decision engine never reads the platform
+table, so a Platform Administrator holds no HR, CRM or Chat permission anywhere except through an
+ordinary group, like anybody else. Global management is not an authorization bypass.
+
+The `access` product — which carries the administrative permissions themselves — is
+platform-managed: an Organization Administrator asking for it is refused. That is what stops one
+from appointing another, or granting themselves a key they were missing, through ordinary role
+and group operations.
 
 ### Modules, not services
 
@@ -197,10 +217,12 @@ work out the target, if the permission is scoped
         ▼
                                              1 user exists and is active
                                              2 organization exists, active, user is a member
-                                             3 product exists and is active
+                                             3 product exists and is active platform-wide
+                                            3b product is ENABLED FOR THIS ORGANIZATION
                                              4 permission exists, active, owned by the product
                                              5 groups of the user in THIS org and product
-                                             6 roles held by those groups
+                                             6 roles held by those groups, owned by the same
+                                               organization and product as the group
                                              7 permissions carried by those roles
                                              8 scope rows of the grants that carry the key
         ◀─────────────────────────────────── 200 { allowed, reason, correlationId, via }
@@ -223,56 +245,57 @@ declaring no scope dimension consults no scope row, and a request for one carrie
 
 ## Access Management API
 
-Every operation is **`POST /api/access-management/{feature}/{action}`** carrying one JSON body —
-including the reads. The URL names the use case rather than a resource, which is what this API
-is: a set of administrative operations, not a document store. There are no path parameters and no
-query strings, so an operation has one input shape and adding an input to a use case does not
-change its URL.
+The Access Management API is REST-shaped: **GET** reads, **POST** creates, **PUT** updates and
+configures an idempotent relationship, **DELETE** removes. No `GET` takes a request body.
 
-Reads are POSTs too. That costs HTTP caching, which this API does not use — an administrative
-read of live access configuration is the last thing that should come from a cache — and buys one
-shape for every operation.
+One rule covers the whole surface: **the context — `productId` and `organizationId` — travels in
+the query string on every route, reads and writes alike.** A body, where there is one, carries
+only the representation of the resource: a name, a permission set. The thing being acted on is a
+route parameter, and a relationship is addressed by both of its ends.
 
-| Action | Body | Permission |
-|---|---|---|
-| `products/list` | `organizationId` | `access.directory.read` |
-| `products/get` | `organizationId`, `productId` | `access.directory.read` |
-| `organizations/list` | *(none — decided entirely by who is asking)* | `access.directory.read` |
-| `users/list` | `productId`, `organizationId` | `access.directory.read` |
-| `users/get-access` | + `userId` | `access.directory.read` |
-| `groups/list` | `productId`, `organizationId` | `access.directory.read` |
-| `groups/get` | + `groupId` | `access.directory.read` |
-| `groups/create` | + `name`, `groupId?` | `access.group.manage` |
-| `groups/update` | + `groupId`, `name` | `access.group.manage` |
-| `groups/delete` | + `groupId` | `access.group.manage` |
-| `groups/list-members` | + `groupId` | `access.directory.read` |
-| `groups/add-member` | + `groupId`, `userId` | `access.group.manage` |
-| `groups/remove-member` | + `groupId`, `userId` | `access.group.manage` |
-| `roles/list` | `productId`, `organizationId` | `access.directory.read` |
-| `roles/get` | + `roleId` | `access.directory.read` |
-| `roles/create` | + `name`, `roleId?` | `access.role.manage` |
-| `roles/update` | + `roleId`, `name` | `access.role.manage` |
-| `roles/delete` | + `roleId` | `access.role.manage` |
-| `permissions/list` | `productId`, `organizationId` | `access.directory.read` |
-| `permissions/attach-to-role` | + `roleId`, `permissionKey` | `access.permission.manage` |
-| `permissions/remove-from-role` | + `roleId`, `permissionKey` | `access.permission.manage` |
-| `assignments/assign-role` | + `groupId`, `roleId`, `grantId?` | `access.assignment.manage` |
-| `assignments/remove-role` | + `groupId`, `roleId` | `access.assignment.manage` |
-| `scopes/get` | + `grantId` | `access.directory.read` |
-| `scopes/configure` | + `grantId`, `scopes[]` | `access.scope.manage` |
-| `scopes/remove` | + `grantId` | `access.scope.manage` |
-| `audit/list` | `productId`, `organizationId`, `take?` | `access.audit.read` |
+| Method | Route | Body | Permission |
+|---|---|---|---|
+| `GET` | `/organizations` | — | `access.directory.read` |
+| `GET` | `/products?organizationId=` | — | `access.directory.read` |
+| `GET` | `/products/{productId}?organizationId=` | — | `access.directory.read` |
+| `GET` | `/users?productId=&organizationId=` | — | `access.directory.read` |
+| `GET` | `/users/{userId}/access?productId=&organizationId=` | — | `access.directory.read` |
+| `GET` | `/groups?productId=&organizationId=` | — | `access.directory.read` |
+| `GET` | `/groups/{groupId}?…` | — | `access.directory.read` |
+| `POST` | `/groups?…` | `name`, `groupId?` | `access.group.manage` |
+| `PUT` | `/groups/{groupId}?…` | `name` | `access.group.manage` |
+| `DELETE` | `/groups/{groupId}?…` | — | `access.group.manage` |
+| `GET` | `/groups/{groupId}/members?…` | — | `access.directory.read` |
+| `PUT` | `/groups/{groupId}/members/{userId}?…` | — | `access.group.manage` |
+| `DELETE` | `/groups/{groupId}/members/{userId}?…` | — | `access.group.manage` |
+| `PUT` | `/groups/{groupId}/roles/{roleId}?…&grantId=` | — | `access.assignment.manage` |
+| `DELETE` | `/groups/{groupId}/roles/{roleId}?…` | — | `access.assignment.manage` |
+| `GET` | `/roles?productId=&organizationId=` | — | `access.directory.read` |
+| `GET` | `/roles/{roleId}?…` | — | `access.directory.read` |
+| `POST` | `/roles?…` | `name`, `roleId?`, `permissionKeys?` | `access.role.manage` |
+| `PUT` | `/roles/{roleId}?…` | `name` | `access.role.manage` |
+| `DELETE` | `/roles/{roleId}?…` | — | `access.role.manage` |
+| `GET` | `/permissions?productId=&organizationId=` | — | `access.directory.read` |
+| `PUT` | `/roles/{roleId}/permissions/{permissionKey}?…` | — | `access.permission.manage` |
+| `DELETE` | `/roles/{roleId}/permissions/{permissionKey}?…` | — | `access.permission.manage` |
+| `GET` | `/scopes/{grantId}?…` | — | `access.directory.read` |
+| `PUT` | `/scopes/{grantId}?…` | `scopes[]` | `access.scope.manage` |
+| `DELETE` | `/scopes/{grantId}?…` | — | `access.scope.manage` |
+| `GET` | `/audit?productId=&organizationId=&take=` | — | `access.audit.read` |
 
-```json
-POST /api/access-management/groups/add-member
+All routes are under `/api/access-management`. `?…` is `?productId=&organizationId=`.
 
-{
-  "productId": "crm",
-  "organizationId": "org-a",
-  "groupId": "grp-a-crm-operators",
-  "userId": "user-bidzina"
-}
+```http
+PUT /api/access-management/groups/grp-a-crm-operators/members/user-bidzina?productId=crm&organizationId=org-a
 ```
+
+A membership is a relationship between a group and a user, so it is addressed by both ends and
+configured with `PUT` — which is also what makes adding an existing member harmless rather than
+an error. The same shape gives a role to a group and a permission to a role.
+
+**Two endpoints stay `POST` deliberately.** `POST /authz/decide` is not a resource retrieval —
+it evaluates a question whose input is a structured document, and it must never be cached or
+bookmarked. `POST /dev/token` mints a credential. Both keep their existing contracts unchanged.
 
 **What is never in a body is who is asking.** The acting administrator comes from the
 authenticated principal's `sub` claim and nothing else. A body field naming the actor would let
@@ -309,6 +332,52 @@ Two self-grant guards: an administrator cannot add **themselves** to a group, an
 role to, or configure scope on, a group they are a member of. An administrator who can grant
 access can otherwise grant it to themselves, which turns the right to administer into the right
 to hold everything.
+
+A third guard sits above those: the **`access` product is platform-managed**. An Organization
+Administrator asking for it — to list its roles, create a group in it, assign its roles — is
+refused `403`. Without that, appointing a second administrator would be an ordinary
+`groups/add-member` call.
+
+---
+
+## Platform API
+
+The one authority above the organization, at **`/api/platform`**. Every route requires an active
+`PlatformAdministrator` row; an Organization Administrator holding all seven `access.*` keys is
+still refused `403`.
+
+| Method | Route | What |
+|---|---|---|
+| `GET` | `/organizations` | every organization, with its enabled products and administrators |
+| `POST` | `/organizations` | register one, enable `access` for it and provision its administrator roles, in one commit |
+| `GET` | `/organizations/{id}` | one organization |
+| `PUT` | `/organizations/{id}` | rename |
+| `PUT` | `/organizations/{id}/status` | enable or disable |
+| `GET` | `/organizations/{id}/products` | every product with this organization's status and real availability |
+| `PUT` | `/organizations/{id}/products/{productId}` | enable — idempotent, provisions Default Roles in the same commit |
+| `DELETE` | `/organizations/{id}/products/{productId}` | disable — denies immediately, deletes nothing |
+| `GET` | `/organizations/{id}/administrators` | who administers it |
+| `PUT` | `/organizations/{id}/administrators/{userId}` | appoint an existing active member |
+| `DELETE` | `/organizations/{id}/administrators/{userId}` | revoke |
+| `GET` | `/role-templates?productId=` | the global Default Role catalogue |
+| `GET` | `/role-templates/{templateRoleId}` | one template with its permission set |
+| `PUT` | `/role-templates/{templateRoleId}/permissions` | replace a template's permissions |
+| `GET` | `/audit?organizationId=&productId=&take=` | the administrative history across organizations |
+
+**One shape across both surfaces.** Platform and Access Management routes now follow the same
+conventions: GET reads, POST creates, PUT updates and configures idempotent relationships, DELETE
+removes, and no GET takes a body. The only deliberate exceptions are `POST /authz/decide` and
+`POST /dev/token`, neither of which is a resource retrieval.
+
+**Identity boundary.** Appointing an administrator requires a user who already exists and already
+holds an active membership of the organization. Users and memberships are owned by the identity
+system; this API reads them and never creates them, and says so plainly when one is missing
+rather than quietly provisioning it.
+
+**Template edits do not propagate.** Replacing a template's permissions changes what the *next*
+organization receives when the product is enabled for it, and changes nothing for any
+organization that already holds a copy. Propagating would reach across every tenant at once,
+which is the behaviour the organization-owned role model exists to prevent.
 
 ---
 
@@ -517,6 +586,10 @@ arrives, the request's `TraceIdentifier` is used.
 
 ### Product onboarding
 
+> A Platform Administrator now does steps 2 and 4 through `/api/platform`; an Organization
+> Administrator cannot enable a product for their own organization.
+
+
 1. Declare permission keys in product code.
 2. Register the keys in the catalog, and create the roles, groups and assignments that carry them.
 3. Point the product's gateway at `POST /authz/decide` and give it the service token.
@@ -540,6 +613,39 @@ Deterministic and fixed. Nothing is generated or derived from the clock.
 | | | | `legacy` | StandardRbac | **Disabled** |
 | | | | `access` | StandardRbac | Active |
 
+**Which organization may use which product** (`OrganizationProduct`):
+
+| | `access` | `hr` | `crm` | `chat` | `legacy` |
+|---|---|---|---|---|---|
+| `org-a` | enabled | enabled | enabled | enabled | — |
+| `org-b` | enabled | enabled | enabled | **—** | — |
+| `org-c` | enabled | — | — | — | — |
+
+Chat is deliberately enabled for `org-a` only: a product one organization has and another does
+not is the case the whole relationship exists for. Asking for `chat` in `org-b` answers
+`product_not_enabled_for_organization`, however complete the rest of the chain is.
+
+The `access` product is enabled everywhere, including for the disabled `org-c`. It carries the
+administrative permissions, so making it a business subscription would make administration depend
+on the very thing administration is used to configure.
+
+**Default Role templates** (global, per product — configuration, never evaluated):
+
+| Template | Product | Permissions |
+|---|---|---|
+| `tmpl-hr-manager` | hr | the six HR Manager keys |
+| `tmpl-hr-viewer` | hr | profile.read, employee.list, employee.read |
+| `tmpl-hr-brand-reporting` | hr | brand-report.read |
+| `tmpl-crm-administrator` | crm | list, read, create, update |
+| `tmpl-crm-operator` | crm | list, read |
+| `tmpl-chat-participant` | chat | message.read, message.send |
+| `tmpl-access-organization-administrator` | access | all seven `access.*` keys |
+| `tmpl-access-auditor` | access | directory.read, audit.read |
+
+Each organization holds its **own copy** of every template of every product enabled for it:
+`role-a-crm-operator` and `role-b-crm-operator` are independent rows. Customising one never
+touches the other and never touches the template.
+
 | User | Status | Memberships | Groups |
 |------|--------|-------------|--------|
 | `user-nino` | Active | org-a | HR Managers (A), CRM Operators (A) |
@@ -554,13 +660,23 @@ Deterministic and fixed. Nothing is generated or derived from the clock.
 | `user-keti` | Active | org-a | **Access Managers (A)** |
 | `user-vato` | Active | org-b | **Access Managers (B)** |
 | `user-bidzina` | Active | org-a | none — holds no administrative permission |
-| `user-rusudan`, `user-vano`, `user-nodar`, `user-mindia` | Active | org-a | the Directory Group scope cases |
+| `user-rusudan`, `user-vano`, `user-mindia` | Active | org-a | the Directory Group scope cases |
+| `user-nodar` | Active | org-a | none — is `emp-a-eng-lead`, a scope target with an account |
+| `user-platform` | Active | **none** | **Platform Administrator** — administers every organization, holds no product permission anywhere |
 
 Grants, roles, permissions, employees, brands and Directory Groups are written out in
 `Nebi.AccessManagement.Infrastructure/Seed/AccessConfigurationSeed.cs`. The sharpest case is
 **`user-zura`**: he holds `hr.employee.update` through a grant with no reach, and reaches the IT
 department through a grant that cannot update. Both facts are true and together they are not a
 permission anyone granted him — the decision is `no_scope_row`.
+
+### Roles
+
+A role belongs to **exactly one organization and one product**. `role-a-crm-operator` and
+`role-b-crm-operator` are independent rows with independent permission sets; neither
+organization can read, edit or discover the other's. `RoleType` distinguishes a **Default** role
+(provisioned from the product template when the product was enabled, customisable, not deletable)
+from a **Custom** role (created by an administrator, fully deletable once no group holds it).
 
 ### Scope
 
@@ -576,7 +692,6 @@ another is not a permission.
 | `Self` | the caller's own employee record |
 | `Brand` | one named brand |
 | `AllBrandsOfOrganization` | every brand of the grant's organization |
-| `HolderGroup` | every employee sharing a Directory Group with the grant's holder (`my_units`) |
 
 **Authorization does not own or traverse an organizational hierarchy.** An ad-hoc group, an
 organizational unit, and a unit including its descendants are all the same `DirectoryGroup` row
@@ -620,7 +735,15 @@ From the developer package and used with its meaning: `unknown_permission`, `no_
 
 **Proposed additions**, needing agreement: `unknown_user`, `user_disabled`,
 `unknown_organization`, `organization_disabled`, `organization_not_a_member`, `unknown_product`,
-`product_inactive`, `permission_product_mismatch`. The package rejects an unknown or disabled user
+`product_inactive`, `product_not_enabled_for_organization`, `permission_product_mismatch`.
+
+`product_not_enabled_for_organization` is deliberately distinct from the two codes it sits
+between: `product_inactive` means the product is retired platform-wide, `no_grant` means the user
+holds nothing in it, and this one means the product is healthy and the user may well hold a
+complete grant — what is missing is the organization's subscription, which only a Platform
+Administrator can restore. A gateway operator needs to tell the three apart.
+
+The package rejects an unknown or disabled user
 before its engine runs, as a 401 from the identity layer, so it never needed codes for them; here
 the caller is a product gateway that has already authenticated the user, and a transport error
 would be read as a dependency failure — wrong for what is in fact a definite "no".

@@ -48,7 +48,7 @@ public class SeedIntegrityTests
         var tables = AccessConfigurationSeed.Create();
         var errors = Validate(tables with
         {
-            GroupRoles = [.. tables.GroupRoles, new GroupRole("grant-crossed", "grp-a-crm-admins", "role-hr-manager")]
+            GroupRoles = [.. tables.GroupRoles, new GroupRole("grant-crossed", "grp-a-crm-admins", "role-a-hr-manager")]
         });
 
         Assert.Contains(errors, error => error.Contains("belongs to product"));
@@ -60,7 +60,7 @@ public class SeedIntegrityTests
         var tables = AccessConfigurationSeed.Create();
         var errors = Validate(tables with
         {
-            RolePermissions = [.. tables.RolePermissions, new RolePermission("role-crm-operator", "hr.employee.read")]
+            RolePermissions = [.. tables.RolePermissions, new RolePermission("role-a-crm-operator", "hr.employee.read")]
         });
 
         Assert.Contains(errors, error => error.Contains("belongs to product"));
@@ -134,7 +134,7 @@ public class SeedIntegrityTests
         var tables = AccessConfigurationSeed.Create();
         var errors = Validate(tables with
         {
-            GroupRoles = [.. tables.GroupRoles, new GroupRole("grant-duplicate", "grp-a-hr-managers", "role-hr-manager")]
+            GroupRoles = [.. tables.GroupRoles, new GroupRole("grant-duplicate", "grp-a-hr-managers", "role-a-hr-manager")]
         });
 
         Assert.Contains(errors, error => error.Contains("already assigned"));

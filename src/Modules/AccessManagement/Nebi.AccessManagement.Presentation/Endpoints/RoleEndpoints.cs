@@ -19,45 +19,50 @@ internal static class RoleEndpoints
             .WithTags("Access Management / Roles")
             .RequireAuthorization();
 
-        group.MapPost("/list", (HttpContext http, ListRolesBody body, ListRolesHandler handler)
-                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId))))
+        group.MapGet("/", (HttpContext http, string productId, string organizationId, ListRolesHandler handler)
+                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.Context(http, productId, organizationId))))
             .WithName("ListRoles")
-            .WithSummary("Lists the roles of this product.")
+            .WithSummary("Lists the roles this organization owns in this product.")
             .WithDescription(
-                "A role belongs to a product but not to an organization, so the same role is reusable " +
-                "across the organizations of its product. The organization in the body is what the " +
-                "caller is authorised against.")
+                "A role belongs to exactly one organization and one product. A role of another " +
+                "organization is not returned here and is not addressable through any route below.\n\n" +
+                "`roleType` distinguishes a **Default** role, provisioned from the product template when " +
+                "the product was enabled for this organization, from a **Custom** role an administrator " +
+                "created.")
             .Produces<IReadOnlyList<RoleResponse>>()
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/get", (HttpContext http, GetRoleBody body, GetRoleHandler handler)
+        group.MapGet("/{roleId}", (HttpContext http, string roleId, string productId, string organizationId, GetRoleHandler handler)
                 => EndpointSupport.ToResult(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.RoleId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), roleId)))
             .WithName("GetRole")
             .WithSummary("Gets one role with its permission keys.")
             .Produces<RoleResponse>()
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/create", (HttpContext http, CreateRoleBody body, CreateRoleHandler handler)
+        group.MapPost("/", (HttpContext http, string productId, string organizationId, CreateRoleBody body, CreateRoleHandler handler)
                 => EndpointSupport.ToCreated(
                     handler.Handle(
-                        EndpointSupport.Context(http, body.ProductId, body.OrganizationId),
-                        new CreateRoleRequest(body.Name, body.RoleId)),
-                    AccessManagementEndpoints.Prefix + "/roles/get"))
+                        EndpointSupport.Context(http, productId, organizationId),
+                        new CreateRoleRequest(body.Name, body.RoleId, body.PermissionKeys)),
+                    AccessManagementEndpoints.Prefix + "/roles"))
             .WithName("CreateRole")
-            .WithSummary("Creates a role for this product.")
-            .WithDescription("Requires access.role.manage in the target organization.")
+            .WithSummary("Creates a Custom role for this product and organization.")
+            .WithDescription(
+                "Requires **access.role.manage**. `permissionKeys` is optional and is validated against " +
+                "this product's own catalog; a role with none is valid.")
             .Produces<RoleResponse>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status409Conflict);
 
-        group.MapPost("/update", (HttpContext http, UpdateRoleBody body, UpdateRoleHandler handler)
+        group.MapPut("/{roleId}", (HttpContext http, string roleId, string productId, string organizationId, RenameRoleBody body, UpdateRoleHandler handler)
                 => EndpointSupport.ToResult(
                     handler.Handle(
-                        EndpointSupport.Context(http, body.ProductId, body.OrganizationId),
-                        body.RoleId,
+                        EndpointSupport.Context(http, productId, organizationId),
+                        roleId,
                         new UpdateRoleRequest(body.Name))))
             .WithName("UpdateRole")
             .WithSummary("Renames a role.")
@@ -65,14 +70,16 @@ internal static class RoleEndpoints
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/delete", (HttpContext http, DeleteRoleBody body, DeleteRoleHandler handler)
+        group.MapDelete("/{roleId}", (HttpContext http, string roleId, string productId, string organizationId, DeleteRoleHandler handler)
                 => EndpointSupport.ToNoContent(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.RoleId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), roleId)))
             .WithName("DeleteRole")
-            .WithSummary("Deletes a role that no group holds.")
+            .WithSummary("Deletes a Custom role that no group holds.")
             .WithDescription(
-                "Refused with 409 while any group still holds the role. Cascading would revoke access " +
-                "for every one of them in a single request, with nothing to show how much it took away.")
+                "Refused with 409 while any group of this organization still holds it. A **Default** " +
+                "role cannot be deleted at all: its permissions are the organization's to customise, but " +
+                "re-enabling the product would put the role back and any group still expecting it would " +
+                "have been broken in the meantime.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)

@@ -1,3 +1,4 @@
+using Nebi.AccessManagement.Core.Application.Features.Roles.UpdateRole;
 using Nebi.AccessManagement.Core.Domain.Ports;
 namespace Nebi.AccessManagement.Core.Application.Features.Roles.ListRoles;
 
@@ -17,13 +18,13 @@ internal sealed class ListRolesHandler
 
         var view = guard.Value!;
 
-        // Only the roles of the product in context. A role of another product is not visible
-        // here at all, which is what keeps an administrator of one product from discovering the
-        // shape of another.
+        // Only the roles of the product AND organization in context. A role of another product
+        // or another organization is not visible here at all, which is what keeps one
+        // administrator from discovering — or editing — the shape of another tenant.
         var roles = view
-            .GetRoles(context.ProductId)
+            .GetRoles(context.ProductId, context.OrganizationId)
             .OrderBy(role => role.RoleId, StringComparer.Ordinal)
-            .Select(role => new RoleResponse(role.RoleId, role.Name, role.ProductId, view.GetRolePermissions(role.RoleId)))
+            .Select(role => UpdateRoleHandler.Describe(role, view.GetRolePermissions(role.RoleId)))
             .ToArray();
 
         return OperationResult<IReadOnlyList<RoleResponse>>.Success(roles);

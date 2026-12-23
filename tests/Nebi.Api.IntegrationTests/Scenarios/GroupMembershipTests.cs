@@ -28,7 +28,7 @@ public class GroupMembershipTests : IAsyncLifetime
     public async Task The_members_of_a_group_can_be_read_with_directory_read()
     {
         var response = await _environment.Admin.SendAsync(
-            _environment.AdminPost("/groups/list-members", Context(CrmOperators)));
+            _environment.AdminCall(HttpMethod.Get, Members(CrmOperators), Context()));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -50,7 +50,7 @@ public class GroupMembershipTests : IAsyncLifetime
         // grp-a-hr-managers is an HR group. Reading it through the CRM context would leak the
         // membership of a product this context does not administer.
         var response = await _environment.Admin.SendAsync(
-            _environment.AdminPost("/groups/list-members", Context("grp-a-hr-managers")));
+            _environment.AdminCall(HttpMethod.Get, Members("grp-a-hr-managers"), Context()));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -59,7 +59,7 @@ public class GroupMembershipTests : IAsyncLifetime
     public async Task Reading_members_needs_an_administrator()
     {
         var response = await _environment.Admin.SendAsync(
-            _environment.AdminPost("/groups/list-members", Context(CrmOperators), actor: "user-bidzina"));
+            _environment.AdminCall(HttpMethod.Get, Members(CrmOperators), Context(), actor: "user-bidzina"));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -181,7 +181,7 @@ public class GroupMembershipTests : IAsyncLifetime
         await RemoveAsync("user-bidzina");
 
         var audit = await _environment.Admin.SendAsync(
-            _environment.AdminPost("/audit/list", new { productId = "crm", organizationId = "org-a" }));
+            _environment.AdminCall(HttpMethod.Get, "/audit", NebiApiTestEnvironment.Context("crm", "org-a")));
 
         Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
 
@@ -214,26 +214,30 @@ public class GroupMembershipTests : IAsyncLifetime
 
     // ---- helpers ---------------------------------------------------------------------------------
 
-    /// <summary>The product, organization and group every one of these operations carries.</summary>
-    private static object Context(string groupId)
-        => new { productId = "crm", organizationId = "org-a", groupId };
+    /// <summary>The product and organization every one of these operations runs in.</summary>
+    private static string Context() => NebiApiTestEnvironment.Context("crm", "org-a");
+
+    /// <summary>The membership collection of one group, as the REST surface addresses it.</summary>
+    private static string Members(string groupId) => "/groups/" + groupId + "/members";
 
     private Task<HttpResponseMessage> AddAsync(string userId, string actor = "user-keti")
-        => _environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/add-member",
-            new { productId = "crm", organizationId = "org-a", groupId = CrmOperators, userId },
+        => _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Put,
+            Members(CrmOperators) + "/" + userId,
+            Context(),
             actor: actor));
 
     private Task<HttpResponseMessage> RemoveAsync(string userId, string actor = "user-keti")
-        => _environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/remove-member",
-            new { productId = "crm", organizationId = "org-a", groupId = CrmOperators, userId },
+        => _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Delete,
+            Members(CrmOperators) + "/" + userId,
+            Context(),
             actor: actor));
 
     private async Task<List<string?>> MemberIdsAsync()
     {
         var response = await _environment.Admin.SendAsync(
-            _environment.AdminPost("/groups/list-members", Context(CrmOperators)));
+            _environment.AdminCall(HttpMethod.Get, Members(CrmOperators), Context()));
 
         response.EnsureSuccessStatusCode();
 
@@ -245,7 +249,7 @@ public class GroupMembershipTests : IAsyncLifetime
     private async Task<int> AuditCountAsync()
     {
         var response = await _environment.Admin.SendAsync(
-            _environment.AdminPost("/audit/list", new { productId = "crm", organizationId = "org-a" }));
+            _environment.AdminCall(HttpMethod.Get, "/audit", NebiApiTestEnvironment.Context("crm", "org-a")));
 
         response.EnsureSuccessStatusCode();
 

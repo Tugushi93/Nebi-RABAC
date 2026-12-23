@@ -59,19 +59,6 @@ public class DirectoryGroupScopeScenarioTests : IAsyncLifetime
         Assert.Equal("target_outside_scope", nonMember.Reason);
     }
 
-    [Fact]
-    public async Task HolderGroup_scope_allows_a_colleague_and_refuses_a_stranger()
-    {
-        var colleague = await Update("user-nodar", "emp-a-eng-1");
-
-        Assert.True(colleague.Allowed);
-        Assert.Equal(["grant-a-hr-holder"], colleague.Via);
-
-        var stranger = await Update("user-nodar", "emp-a-finance-1");
-
-        Assert.False(stranger.Allowed);
-        Assert.Equal("target_outside_scope", stranger.Reason);
-    }
 
     private Task<DecisionAnswer> Update(string user, string employeeId)
         => _environment.DecideAsync(user, "org-a", "hr", "hr.employee.update", "Person", employeeId);

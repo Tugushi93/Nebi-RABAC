@@ -53,6 +53,7 @@ public static class AccessManagementEndpoints
         endpoints.MapUserEndpoints();
         endpoints.MapGroupMembershipEndpoints();
         endpoints.MapAuditEndpoints();
+        endpoints.MapPlatformEndpoints();
 
         return endpoints;
     }

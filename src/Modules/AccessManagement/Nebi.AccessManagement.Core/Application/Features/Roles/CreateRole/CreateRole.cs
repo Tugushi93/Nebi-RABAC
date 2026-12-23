@@ -3,7 +3,14 @@ using Nebi.AccessManagement.Core.Domain.Ports;
 
 namespace Nebi.AccessManagement.Core.Application.Features.Roles.CreateRole;
 
-public sealed record CreateRoleRequest(string Name, string? RoleId = null);
+/// <param name="PermissionKeys">
+/// Optional. Keys from the product's own catalog to attach as the role is created. A Custom role
+/// with none is valid and is what you get by omitting this.
+/// </param>
+public sealed record CreateRoleRequest(
+    string Name,
+    string? RoleId = null,
+    IReadOnlyList<string>? PermissionKeys = null);
 
 internal sealed class CreateRoleHandler
 {
@@ -39,20 +46,56 @@ internal sealed class CreateRoleHandler
             return OperationResult<RoleResponse>.Conflict($"A role with identifier {roleId} already exists.");
         }
 
-        // A role belongs to a product but not to an organization: the same role definition is
-        // reusable across the organizations of its product, and the grant supplies the
-        // organization.
-        var role = new Role(roleId, request.Name.Trim(), context.ProductId);
+        // A role belongs to exactly one organization and one product. Both come from the context,
+        // never from the body: the guard has already decided the actor may act here, so there is
+        // nowhere else this role could legitimately be created.
+        var role = new Role(roleId, request.Name.Trim(), context.ProductId, context.OrganizationId, RoleType.Custom);
+
+        // A name is unique within its own organization and product. The same name in another
+        // organization is a different role and none of this one's business.
+        if (view.GetRoles(context.ProductId, context.OrganizationId)
+                .Any(existing => UpdateRole.UpdateRoleHandler.Same(existing.Name, role.Name)))
+        {
+            return OperationResult<RoleResponse>.Conflict(
+                $"A role named '{role.Name}' already exists in {context.ProductId} for organization " +
+                $"{context.OrganizationId}.");
+        }
+
+        // Optional initial permissions, validated against this product's catalog before anything
+        // is written. Nothing here can mint a key: an unknown one is refused.
+        var initial = new List<RolePermission>();
+
+        foreach (var key in (request.PermissionKeys ?? []).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var permission = view.FindPermission(key);
+
+            if (permission is null || permission.Status != EntityStatus.Active)
+            {
+                return OperationResult<RoleResponse>.Invalid(
+                    $"Permission {key} is not an active permission of any product catalog.");
+            }
+
+            if (!UpdateRole.UpdateRoleHandler.Same(permission.ProductId, context.ProductId))
+            {
+                return OperationResult<RoleResponse>.Invalid(
+                    $"Permission {key} belongs to product {permission.ProductId}, " +
+                    $"but the role belongs to product {context.ProductId}.");
+            }
+
+            initial.Add(new RolePermission(roleId, permission.PermissionKey));
+        }
 
         var commit = _store.Commit(context.ToCommitContext(), draft =>
         {
             draft.Roles.Add(role);
+            draft.RolePermissions.AddRange(initial);
 
             return MutationOutcome.Changed(new AuditEntry("role.created", nameof(Role), roleId, NewValue: role.Name));
         });
 
         return commit.Succeeded
-            ? OperationResult<RoleResponse>.Success(new RoleResponse(role.RoleId, role.Name, role.ProductId, []))
+            ? OperationResult<RoleResponse>.Success(
+                UpdateRole.UpdateRoleHandler.Describe(role, [.. initial.Select(link => link.PermissionKey)]))
             : OperationResult<RoleResponse>.From(commit);
     }
 }

@@ -11,10 +11,9 @@ namespace Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureGrantS
 /// </param>
 public sealed record ConfigureGrantScopeRequest(IReadOnlyList<ScopeRowRequest> Scopes);
 
-/// <param name="Kind">Person, DirectoryGroup, EveryoneInOrganization, Self, HolderGroup, Brand or AllBrandsOfOrganization.</param>
+/// <param name="Kind">Person, DirectoryGroup, EveryoneInOrganization, Self, Brand or AllBrandsOfOrganization.</param>
 /// <param name="Value">
-/// Required for Person, DirectoryGroup, Brand and HolderGroup. Must be omitted for the others.
-/// For HolderGroup it is the relation selector, currently only <c>my_units</c>.
+/// Required for Person, DirectoryGroup and Brand. Must be omitted for the others.
 /// </param>
 public sealed record ScopeRowRequest(string Kind, string? Value = null);
 

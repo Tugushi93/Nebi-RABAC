@@ -126,41 +126,6 @@ public class ScopeAndIsolationTests
     }
 
     [Fact]
-    public void HolderGroup_is_accepted_for_HR()
-    {
-        // Reach that follows the holder: no identifier is written down, so nothing has to be
-        // edited when somebody moves between units.
-        using var host = new AccessManagementTestHost();
-
-        var result = host.Handler<ConfigureGrantScopeHandler>().Handle(
-            AccessManagementTestHost.Context("hr", "org-a"),
-            "grant-a-hr-manager",
-            new ConfigureGrantScopeRequest([new ScopeRowRequest("HolderGroup", "my_units")]));
-
-        Assert.True(result.Succeeded, result.Message);
-
-        var row = Assert.Single(result.Value!.Scopes);
-        Assert.Equal("HolderGroup", row.Kind);
-        Assert.Equal("my_units", row.Value);
-    }
-
-    [Fact]
-    public void A_HolderGroup_selector_the_engine_does_not_implement_is_refused()
-    {
-        // Storing it would produce a row that silently reaches nobody, which looks like a
-        // misconfigured scope rather than an unsupported one.
-        using var host = new AccessManagementTestHost();
-
-        var result = host.Handler<ConfigureGrantScopeHandler>().Handle(
-            AccessManagementTestHost.Context("hr", "org-a"),
-            "grant-a-hr-manager",
-            new ConfigureGrantScopeRequest([new ScopeRowRequest("HolderGroup", "my_whole_company")]));
-
-        Assert.False(result.Succeeded);
-        Assert.Contains("my_whole_company", result.Message);
-    }
-
-    [Fact]
     public void A_directory_group_of_another_organization_cannot_be_named()
     {
         using var host = new AccessManagementTestHost();
@@ -183,7 +148,7 @@ public class ScopeAndIsolationTests
 
         var result = host.Handler<AttachPermissionToRoleHandler>().Handle(
             AccessManagementTestHost.Context("crm", "org-a"),
-            "role-crm-operator",
+            "role-a-crm-operator",
             "hr.employee.read");
 
         Assert.False(result.Succeeded);
@@ -200,7 +165,7 @@ public class ScopeAndIsolationTests
             .Handle(
                 AccessManagementTestHost.Context("crm", "org-a"),
                 "grp-a-crm-operators",
-                new Core.Application.Features.Assignments.AssignRoleToGroup.AssignRoleToGroupRequest("role-hr-manager"));
+                new Core.Application.Features.Assignments.AssignRoleToGroup.AssignRoleToGroupRequest("role-a-hr-manager"));
 
         Assert.False(result.Succeeded);
         Assert.Equal(OperationErrorCodes.NotFound, result.ErrorCode);

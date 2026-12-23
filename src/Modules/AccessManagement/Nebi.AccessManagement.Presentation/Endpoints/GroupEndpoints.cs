@@ -19,52 +19,54 @@ internal static class GroupEndpoints
             .WithTags("Access Management / Groups")
             .RequireAuthorization();
 
-        group.MapPost("/list", (HttpContext http, ListGroupsBody body, ListGroupsHandler handler)
-                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId))))
+        group.MapGet("/", (HttpContext http, string productId, string organizationId, ListGroupsHandler handler)
+                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.Context(http, productId, organizationId))))
             .WithName("ListGroups")
             .WithSummary("Lists the groups of this product and organization.")
+            .WithDescription("Requires **access.directory.read** in the organization named by the query.")
             .Produces<IReadOnlyList<GroupResponse>>()
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/get", (HttpContext http, GetGroupBody body, GetGroupHandler handler)
+        group.MapGet("/{groupId}", (HttpContext http, string groupId, string productId, string organizationId, GetGroupHandler handler)
                 => EndpointSupport.ToResult(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.GroupId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), groupId)))
             .WithName("GetGroup")
             .WithSummary("Gets one group with its members and assigned roles.")
             .Produces<GroupResponse>()
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/create", (HttpContext http, CreateGroupBody body, CreateGroupHandler handler)
+        group.MapPost("/", (HttpContext http, string productId, string organizationId, CreateGroupBody body, CreateGroupHandler handler)
                 => EndpointSupport.ToCreated(
                     handler.Handle(
-                        EndpointSupport.Context(http, body.ProductId, body.OrganizationId),
+                        EndpointSupport.Context(http, productId, organizationId),
                         new CreateGroupRequest(body.Name, body.GroupId)),
-                    AccessManagementEndpoints.Prefix + "/groups/get"))
+                    AccessManagementEndpoints.Prefix + "/groups"))
             .WithName("CreateGroup")
             .WithSummary("Creates a group in this product and organization.")
-            .WithDescription("Requires access.group.manage in the target organization.")
+            .WithDescription("Requires **access.group.manage** in the target organization.")
             .Produces<GroupResponse>(StatusCodes.Status201Created)
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status409Conflict);
 
-        group.MapPost("/update", (HttpContext http, UpdateGroupBody body, UpdateGroupHandler handler)
+        group.MapPut("/{groupId}", (HttpContext http, string groupId, string productId, string organizationId, RenameGroupBody body, UpdateGroupHandler handler)
                 => EndpointSupport.ToResult(
                     handler.Handle(
-                        EndpointSupport.Context(http, body.ProductId, body.OrganizationId),
-                        body.GroupId,
+                        EndpointSupport.Context(http, productId, organizationId),
+                        groupId,
                         new UpdateGroupRequest(body.Name))))
             .WithName("UpdateGroup")
             .WithSummary("Renames a group.")
+            .WithDescription("Renaming changes no access.")
             .Produces<GroupResponse>()
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapPost("/delete", (HttpContext http, DeleteGroupBody body, DeleteGroupHandler handler)
+        group.MapDelete("/{groupId}", (HttpContext http, string groupId, string productId, string organizationId, DeleteGroupHandler handler)
                 => EndpointSupport.ToNoContent(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.GroupId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), groupId)))
             .WithName("DeleteGroup")
             .WithSummary("Deletes a group, its memberships and its grants.")
             .WithDescription(

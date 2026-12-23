@@ -32,25 +32,32 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         Assert.Equal("no_grant", before.Reason);
 
         // 3 to 5. The Access Manager builds the access out of ordinary parts.
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/create",
-            new { productId = "crm", organizationId = "org-a", name = "CRM Readers", groupId = "grp-a-crm-readers" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Post,
+            "/groups",
+            NebiApiTestEnvironment.Context("crm", "org-a"),
+            new { name = "CRM Readers", groupId = "grp-a-crm-readers" })));
 
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/roles/create",
-            new { productId = "crm", organizationId = "org-a", name = "CRM Reader", roleId = "role-crm-reader" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Post,
+            "/roles",
+            NebiApiTestEnvironment.Context("crm", "org-a"),
+            new { name = "CRM Reader", roleId = "role-crm-reader" })));
 
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/permissions/attach-to-role",
-            new { productId = "crm", organizationId = "org-a", roleId = "role-crm-reader", permissionKey = "crm.customer.list" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Put,
+            "/roles/role-crm-reader/permissions/crm.customer.list",
+            NebiApiTestEnvironment.Context("crm", "org-a"))));
 
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/assignments/assign-role",
-            new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-readers", roleId = "role-crm-reader" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Put,
+            "/groups/grp-a-crm-readers/roles/role-crm-reader",
+            NebiApiTestEnvironment.Context("crm", "org-a"))));
 
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/add-member",
-            new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-readers", userId = "user-levan" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Put,
+            "/groups/grp-a-crm-readers/members/user-levan",
+            NebiApiTestEnvironment.Context("crm", "org-a"))));
 
         // 6 to 8. The same question now gets a different answer, with no second sign-in anywhere.
         var after = await ListCustomers("user-levan");
@@ -70,9 +77,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         Assert.True(before.Allowed);
 
         // 3. The Access Manager removes her from the group.
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/remove-member",
-            new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-operators", userId = "user-nino" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Delete,
+            "/groups/grp-a-crm-operators/members/user-nino",
+            NebiApiTestEnvironment.Context("crm", "org-a"))));
 
         // 4 to 6. The next decision refuses her, and says why.
         var after = await ListCustomers("user-nino");
@@ -88,9 +96,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
 
         Assert.True(before.Allowed);
 
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/assignments/remove-role",
-            new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-admins", roleId = "role-crm-administrator" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Delete,
+            "/groups/grp-a-crm-admins/roles/role-a-crm-administrator",
+            NebiApiTestEnvironment.Context("crm", "org-a"))));
 
         var after = await _environment.DecideAsync("user-dato", "org-a", "crm", "crm.customer.create");
 
@@ -112,15 +121,11 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         Assert.Equal("target_outside_scope", it.Reason);
 
         // 5. The Access Manager moves the reach to IT.
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/scopes/configure",
-            new
-            {
-                productId = "hr",
-                organizationId = "org-a",
-                grantId = "grant-a-hr-manager",
-                scopes = new[] { new { kind = "DirectoryGroup", value = "dg-a-it" } }
-            })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Put,
+            "/scopes/grant-a-hr-manager",
+            NebiApiTestEnvironment.Context("hr", "org-a"),
+            new { scopes = new[] { new { kind = "DirectoryGroup", value = "dg-a-it" } } })));
 
         // 6. Decisions follow the new configuration, in both directions.
         Assert.True((await Update("emp-a-it-1")).Allowed);
@@ -134,9 +139,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     [Fact]
     public async Task C_removing_the_scope_leaves_the_permission_reaching_nothing()
     {
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/scopes/remove",
-            new { productId = "hr", organizationId = "org-a", grantId = "grant-a-hr-manager" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Delete,
+            "/scopes/grant-a-hr-manager",
+            NebiApiTestEnvironment.Context("hr", "org-a"))));
 
         var refused = await Update("emp-a-finance-1");
 
@@ -171,9 +177,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     {
         // Mariam belongs to org-b only. Placing her in an org-a group would hand her access
         // across a boundary nothing else would stop.
-        var response = await _environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/add-member",
-            new { productId = "hr", organizationId = "org-a", groupId = "grp-a-hr-viewers", userId = "user-mariam" }));
+        var response = await _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Put,
+            "/groups/grp-a-hr-viewers/members/user-mariam",
+            NebiApiTestEnvironment.Context("hr", "org-a")));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
@@ -184,9 +191,11 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     [Fact]
     public async Task D_an_administrator_of_one_organization_cannot_change_another()
     {
-        var response = await _environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/create",
-            new { productId = "hr", organizationId = "org-b", name = "Nope", groupId = "grp-nope" },
+        var response = await _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Post,
+            "/groups",
+            NebiApiTestEnvironment.Context("hr", "org-b"),
+            new { name = "Nope", groupId = "grp-nope" },
             actor: "user-keti",
             organizations: "org-a,org-b"));
 
@@ -198,9 +207,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     [Fact]
     public async Task E_HR_access_does_not_expose_Chat_permissions()
     {
-        var hrAccess = await _environment.Admin.SendAsync(_environment.AdminPost(
-            "/users/get-access",
-            new { productId = "hr", organizationId = "org-a", userId = "user-nino" }));
+        var hrAccess = await _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Get,
+            "/users/user-nino/access",
+            NebiApiTestEnvironment.Context("hr", "org-a")));
 
         Assert.Equal(HttpStatusCode.OK, hrAccess.StatusCode);
 
@@ -210,9 +220,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         Assert.NotEmpty(keys);
         Assert.All(keys, key => Assert.StartsWith("hr.", key));
 
-        var chatAccess = await _environment.Admin.SendAsync(_environment.AdminPost(
-            "/users/get-access",
-            new { productId = "chat", organizationId = "org-a", userId = "user-nino" }));
+        var chatAccess = await _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Get,
+            "/users/user-nino/access",
+            NebiApiTestEnvironment.Context("chat", "org-a")));
 
         var chatPayload = await _environment.ReadJsonAsync(chatAccess);
         Assert.Empty(chatPayload.GetProperty("permissionKeys").EnumerateArray());
@@ -227,9 +238,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     [Fact]
     public async Task E_a_permission_of_another_product_cannot_be_attached_to_a_role()
     {
-        var response = await _environment.Admin.SendAsync(_environment.AdminPost(
-            "/permissions/attach-to-role",
-            new { productId = "crm", organizationId = "org-a", roleId = "role-crm-operator", permissionKey = "hr.employee.read" }));
+        var response = await _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Put,
+            "/roles/role-a-crm-operator/permissions/hr.employee.read",
+            NebiApiTestEnvironment.Context("crm", "org-a")));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -239,13 +251,15 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     [Fact]
     public async Task F_a_change_is_audited_and_the_decision_reflects_it()
     {
-        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminPost(
-            "/groups/remove-member",
-            new { productId = "crm", organizationId = "org-a", groupId = "grp-a-crm-operators", userId = "user-nino" })));
+        await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Delete,
+            "/groups/grp-a-crm-operators/members/user-nino",
+            NebiApiTestEnvironment.Context("crm", "org-a"))));
 
-        var audit = await _environment.Admin.SendAsync(_environment.AdminPost(
-            "/audit/list",
-            new { productId = "crm", organizationId = "org-a" }));
+        var audit = await _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Get,
+            "/audit",
+            NebiApiTestEnvironment.Context("crm", "org-a")));
 
         Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
 
@@ -266,9 +280,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     [Fact]
     public async Task F_the_audit_is_only_readable_with_the_audit_permission()
     {
-        var response = await _environment.Admin.SendAsync(_environment.AdminPost(
-            "/audit/list",
-            new { productId = "crm", organizationId = "org-a" },
+        var response = await _environment.Admin.SendAsync(_environment.AdminCall(
+            HttpMethod.Get,
+            "/audit",
+            NebiApiTestEnvironment.Context("crm", "org-a"),
             actor: "user-bidzina"));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);

@@ -112,7 +112,7 @@ public class AdministrativeSecurityTests
 
         // grp-a-access-managers is Keti's own group.
         var result = host.Handler<AssignRoleToGroupHandler>()
-            .Handle(context, "grp-a-access-managers", new AssignRoleToGroupRequest("role-access-auditor"));
+            .Handle(context, "grp-a-access-managers", new AssignRoleToGroupRequest("role-a-access-auditor"));
 
         Assert.False(result.Succeeded);
         Assert.Equal(OperationErrorCodes.Forbidden, result.ErrorCode);
@@ -125,14 +125,17 @@ public class AdministrativeSecurityTests
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("hr", "org-a", "user-nino");
 
-        // Give Nino the auditor role through a group she is not administering with.
-        var admin = AccessManagementTestHost.Context(AccessConfigurationSeedProductIds.Access, "org-a");
+        // Give Nino the auditor role through a group she is not administering with. The access
+        // product carries the administrative permissions and is platform-managed, so wiring this
+        // up is a platform action rather than something an organization administrator can do.
+        var admin = AccessManagementTestHost.Context(
+            AccessConfigurationSeedProductIds.Access, "org-a", AccessManagementTestHost.PlatformAdministrator);
 
         Assert.True(host.Handler<CreateGroupHandler>()
             .Handle(admin, new CreateGroupRequest("Auditors", "grp-a-auditors")).Succeeded);
 
         Assert.True(host.Handler<AssignRoleToGroupHandler>()
-            .Handle(admin, "grp-a-auditors", new AssignRoleToGroupRequest("role-access-auditor", "grant-a-auditor"))
+            .Handle(admin, "grp-a-auditors", new AssignRoleToGroupRequest("role-a-access-auditor", "grant-a-auditor"))
             .Succeeded);
 
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(admin, "grp-a-auditors", "user-nino").Succeeded);

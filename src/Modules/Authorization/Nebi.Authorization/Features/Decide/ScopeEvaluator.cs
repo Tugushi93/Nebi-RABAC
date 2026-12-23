@@ -98,11 +98,6 @@ internal static class ScopeEvaluator
     /// directory decided which employees each of those contains; this never walks a hierarchy,
     /// so it cannot disagree with the directory about the shape of one.
     /// </para>
-    /// <para>
-    /// <see cref="ScopeKind.HolderGroup"/> is the same lookup asked from the other end: the
-    /// groups the caller is in, intersected with the groups the target is in. It needs the
-    /// caller's own employee record, so a caller with no linked employee reaches nobody.
-    /// </para>
     /// </remarks>
     private static bool Reaches(
         IAccessConfigurationSnapshot snapshot,
@@ -125,47 +120,8 @@ internal static class ScopeEvaluator
 
         ScopeKind.AllBrandsOfOrganization => target.Brand is not null && Matches(target.OrganizationId, grant.OrganizationId),
 
-        ScopeKind.HolderGroup => SharesDirectoryGroup(snapshot, scope, target, input),
-
         _ => false
     };
-
-    /// <summary>
-    /// True when the caller and the target are published in at least one of the same Directory
-    /// Groups.
-    /// </summary>
-    /// <remarks>
-    /// Only the <c>my_units</c> selector is defined. An unrecognised one reaches nothing rather
-    /// than reaching everything; administrative validation refuses to store one at all, so this
-    /// is the second of two closed doors.
-    /// </remarks>
-    private static bool SharesDirectoryGroup(
-        IAccessConfigurationSnapshot snapshot,
-        AuthorizationScopeRow scope,
-        ScopeTarget target,
-        AuthorizationDecisionInput input)
-    {
-        if (!Matches(scope.Value, HolderGroupSelectors.MyUnits) || target.Employee is not { } person)
-        {
-            return false;
-        }
-
-        if (snapshot.FindEmployeeByUserId(input.UserId) is not { } holder)
-        {
-            // The caller has no employee record, so they are in no unit and share none.
-            return false;
-        }
-
-        foreach (var directoryGroupId in snapshot.GetDirectoryGroupsOfEmployee(holder.EmployeeId))
-        {
-            if (snapshot.IsDirectoryGroupMember(directoryGroupId, person.EmployeeId))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     internal static string[] Ids(IReadOnlyList<AuthorizationGrant> grants)
         => [.. grants.Select(grant => grant.GrantId)];

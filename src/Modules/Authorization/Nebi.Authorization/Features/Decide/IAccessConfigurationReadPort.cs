@@ -61,11 +61,15 @@ public interface IAccessConfigurationSnapshot
     /// </remarks>
     bool IsDirectoryGroupMember(string directoryGroupId, string employeeId);
 
-    /// <summary>The employee record linked to a platform user, if there is one.</summary>
-    AuthorizationEmployee? FindEmployeeByUserId(string userId);
-
-    /// <summary>The Directory Groups one employee belongs to.</summary>
-    IReadOnlyList<string> GetDirectoryGroupsOfEmployee(string employeeId);
-
     AuthorizationBrand? FindBrand(string brandId);
+
+    /// <summary>
+    /// True when the product is both globally active and enabled for this organization.
+    /// </summary>
+    /// <remarks>
+    /// Registering a product in the catalog does not make it available to anybody. Availability
+    /// is per organization, and a complete RBAC chain in a product the organization was never
+    /// given must still be refused.
+    /// </remarks>
+    bool IsProductEnabledForOrganization(string organizationId, string productId);
 }

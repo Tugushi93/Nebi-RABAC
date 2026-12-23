@@ -84,7 +84,7 @@ public class AccessLifecycleTests
         Assert.True(Decide(host, "user-dato", "org-a", "crm", "crm.customer.create").Allowed);
 
         Assert.True(host.Handler<RemoveRoleFromGroupHandler>()
-            .Handle(context, "grp-a-crm-admins", "role-crm-administrator").Succeeded);
+            .Handle(context, "grp-a-crm-admins", "role-a-crm-administrator").Succeeded);
 
         Assert.False(Decide(host, "user-dato", "org-a", "crm", "crm.customer.create").Allowed);
 
@@ -100,7 +100,7 @@ public class AccessLifecycleTests
         var context = AccessManagementTestHost.Context("crm", "org-a");
 
         Assert.True(host.Handler<RemovePermissionFromRoleHandler>()
-            .Handle(context, "role-crm-operator", "crm.customer.list").Succeeded);
+            .Handle(context, "role-a-crm-operator", "crm.customer.list").Succeeded);
 
         // Nino holds the operator role and nothing else in CRM, so she loses the key.
         Assert.False(Decide(host, "user-nino", "org-a", "crm", "crm.customer.list").Allowed);
@@ -111,7 +111,7 @@ public class AccessLifecycleTests
         Assert.True(Decide(host, "user-dato", "org-a", "crm", "crm.customer.list").Allowed);
 
         Assert.True(host.Handler<RemovePermissionFromRoleHandler>()
-            .Handle(context, "role-crm-administrator", "crm.customer.list").Succeeded);
+            .Handle(context, "role-a-crm-administrator", "crm.customer.list").Succeeded);
 
         Assert.False(Decide(host, "user-dato", "org-a", "crm", "crm.customer.list").Allowed);
     }
@@ -137,7 +137,7 @@ public class AccessLifecycleTests
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("crm", "org-a");
 
-        var result = host.Handler<DeleteRoleHandler>().Handle(context, "role-crm-administrator");
+        var result = host.Handler<DeleteRoleHandler>().Handle(context, "role-a-crm-administrator");
 
         Assert.False(result.Succeeded);
         Assert.Equal(OperationErrorCodes.Conflict, result.ErrorCode);
@@ -145,19 +145,25 @@ public class AccessLifecycleTests
     }
 
     [Fact]
-    public void The_same_role_can_be_deleted_once_nothing_holds_it()
+    public void A_custom_role_can_be_deleted_once_nothing_holds_it()
     {
+        // A role belongs to exactly one organization, so "nothing holds it" is a question about
+        // this organization's groups and no other. A Default role cannot be deleted at all; this
+        // is the Custom role of org-a.
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("crm", "org-a");
 
-        Assert.True(host.Handler<RemoveRoleFromGroupHandler>()
-            .Handle(context, "grp-a-crm-admins", "role-crm-administrator").Succeeded);
+        Assert.True(host.Handler<AssignRoleToGroupHandler>()
+            .Handle(context, "grp-a-crm-admins", new AssignRoleToGroupRequest("role-a-crm-sales-manager"))
+            .Succeeded);
+
+        // Held, so refused.
+        Assert.False(host.Handler<DeleteRoleHandler>().Handle(context, "role-a-crm-sales-manager").Succeeded);
 
         Assert.True(host.Handler<RemoveRoleFromGroupHandler>()
-            .Handle(AccessManagementTestHost.Context("crm", "org-b", AccessManagementTestHost.AccessManagerB),
-                "grp-b-crm-admins", "role-crm-administrator").Succeeded);
+            .Handle(context, "grp-a-crm-admins", "role-a-crm-sales-manager").Succeeded);
 
-        Assert.True(host.Handler<DeleteRoleHandler>().Handle(context, "role-crm-administrator").Succeeded);
+        Assert.True(host.Handler<DeleteRoleHandler>().Handle(context, "role-a-crm-sales-manager").Succeeded);
     }
 
     [Fact]

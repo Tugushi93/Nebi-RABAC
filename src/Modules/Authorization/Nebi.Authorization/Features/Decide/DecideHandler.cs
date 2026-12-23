@@ -127,6 +127,18 @@ internal sealed class DecideHandler
             return DecisionReasonCodes.ProductInactive;
         }
 
+        // 3b. The product is enabled for THIS organization. Registering a product in the catalog
+        // does not hand it to anyone: availability is granted per organization by a platform
+        // administrator, and a complete group, role and permission chain in a product the
+        // organization was never given must still be refused.
+        //
+        // Disabling an organization's product therefore denies immediately and deletes nothing,
+        // so re-enabling restores exactly the access that was configured before.
+        if (!snapshot.IsProductEnabledForOrganization(organizationId, productId))
+        {
+            return DecisionReasonCodes.ProductNotEnabledForOrganization;
+        }
+
         return null;
     }
 }

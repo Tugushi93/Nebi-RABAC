@@ -50,6 +50,15 @@ public static class AdministrativePermissions
     /// <summary>The product that owns the administrative permission keys.</summary>
     public const string AccessProductId = "access";
 
+    /// <summary>
+    /// The Default Role template whose holders are Organization Administrators.
+    /// </summary>
+    /// <remarks>
+    /// Named here rather than in the seed because provisioning and the platform API both need to
+    /// find an organization administrator role without knowing how the seed chose to identify it.
+    /// </remarks>
+    public const string OrganizationAdministratorTemplateId = "tmpl-access-organization-administrator";
+
     public const string DirectoryRead = "access.directory.read";
     public const string GroupManage = "access.group.manage";
     public const string RoleManage = "access.role.manage";

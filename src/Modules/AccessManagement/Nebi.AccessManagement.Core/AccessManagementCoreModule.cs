@@ -47,6 +47,7 @@ public static class AccessManagementCoreModule
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddScoped<AccessContextGuard>();
+        services.AddScoped<Application.Features.Platform.PlatformGuard>();
 
         services.AddSingleton<IProductScopeIntegration, HrScopeIntegration>();
         services.AddSingleton<ProductIntegrationRegistry>();
@@ -84,6 +85,13 @@ public static class AccessManagementCoreModule
         services.AddScoped<GetProductConfigurationHandler>();
         services.AddScoped<ListOrganizationsHandler>();
         services.AddScoped<GetAuditHistoryHandler>();
+
+        // The platform tier: the one authority above the organization.
+        services.AddScoped<Application.Features.Platform.OrganizationAdministrationHandler>();
+        services.AddScoped<Application.Features.Platform.OrganizationProductHandler>();
+        services.AddScoped<Application.Features.Platform.OrganizationAdministratorHandler>();
+        services.AddScoped<Application.Features.Platform.RoleTemplateHandler>();
+        services.AddScoped<Application.Features.Platform.PlatformAuditHandler>();
 
         return services;
     }

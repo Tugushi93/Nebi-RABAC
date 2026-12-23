@@ -94,14 +94,11 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
         public AuthorizationEmployee? FindEmployee(string employeeId)
             => Map(_view.FindEmployee(employeeId));
 
-        public AuthorizationEmployee? FindEmployeeByUserId(string userId)
-            => Map(_view.FindEmployeeByUserId(userId));
-
         public bool IsDirectoryGroupMember(string directoryGroupId, string employeeId)
             => _view.IsDirectoryGroupMember(directoryGroupId, employeeId);
 
-        public IReadOnlyList<string> GetDirectoryGroupsOfEmployee(string employeeId)
-            => _view.GetDirectoryGroupsOfEmployee(employeeId);
+        public bool IsProductEnabledForOrganization(string organizationId, string productId)
+            => _view.IsProductEnabledForOrganization(organizationId, productId);
 
         private static AuthorizationEmployee? Map(AmEntities.Employee? employee)
             => employee is null
@@ -153,7 +150,6 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
             AmEntities.ScopeKind.Self => ScopeKind.Self,
             AmEntities.ScopeKind.Brand => ScopeKind.Brand,
             AmEntities.ScopeKind.AllBrandsOfOrganization => ScopeKind.AllBrandsOfOrganization,
-            AmEntities.ScopeKind.HolderGroup => ScopeKind.HolderGroup,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unmapped scope kind.")
         };
     }

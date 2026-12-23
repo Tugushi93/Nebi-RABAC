@@ -29,7 +29,6 @@ public sealed class HrScopeIntegration : IProductScopeIntegration
         ScopeKind.DirectoryGroup,
         ScopeKind.EveryoneInOrganization,
         ScopeKind.Self,
-        ScopeKind.HolderGroup,
         ScopeKind.Brand,
         ScopeKind.AllBrandsOfOrganization
     };

@@ -49,21 +49,7 @@ public enum ScopeKind
     Brand = 5,
 
     /// <summary>Every brand of the organization the grant belongs to.</summary>
-    AllBrandsOfOrganization = 6,
-
-    /// <summary>Every employee who shares a Directory Group with the holder of the grant.</summary>
-    HolderGroup = 7
-}
-
-/// <summary>The relations a <see cref="ScopeKind.HolderGroup"/> row may select.</summary>
-/// <remarks>
-/// Mirrors the AccessManagement constant by value, for the same reason the scope kinds are
-/// mirrored: the two modules are separately deployable and must not share a compiled type.
-/// </remarks>
-public static class HolderGroupSelectors
-{
-    /// <summary>The Directory Groups the holder is a member of.</summary>
-    public const string MyUnits = "my_units";
+    AllBrandsOfOrganization = 6
 }
 
 public static class ScopeKinds
@@ -71,7 +57,7 @@ public static class ScopeKinds
     public static ScopeDimension DimensionOf(ScopeKind kind) => kind switch
     {
         ScopeKind.Person or ScopeKind.DirectoryGroup or ScopeKind.EveryoneInOrganization
-            or ScopeKind.Self or ScopeKind.HolderGroup
+            or ScopeKind.Self
             => ScopeDimension.Person,
         ScopeKind.Brand or ScopeKind.AllBrandsOfOrganization
             => ScopeDimension.Brand,
@@ -80,7 +66,7 @@ public static class ScopeKinds
 
     /// <summary>True when the kind names a single entity and therefore needs a value.</summary>
     public static bool RequiresValue(ScopeKind kind)
-        => kind is ScopeKind.Person or ScopeKind.DirectoryGroup or ScopeKind.Brand or ScopeKind.HolderGroup;
+        => kind is ScopeKind.Person or ScopeKind.DirectoryGroup or ScopeKind.Brand;
 }
 
 public sealed record AuthorizationUser(string UserId, EntityStatus Status);

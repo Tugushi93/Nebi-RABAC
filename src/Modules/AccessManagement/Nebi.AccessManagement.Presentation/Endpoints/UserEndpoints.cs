@@ -16,8 +16,8 @@ internal static class UserEndpoints
             .WithTags("Access Management / Users")
             .RequireAuthorization();
 
-        group.MapPost("/list", (HttpContext http, ListProductUsersBody body, ListProductUsersHandler handler)
-                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId))))
+        group.MapGet("/", (HttpContext http, string productId, string organizationId, ListProductUsersHandler handler)
+                => EndpointSupport.ToResult(handler.Handle(EndpointSupport.Context(http, productId, organizationId))))
             .WithName("ListProductUsers")
             .WithSummary("Lists the users who have access to this product in this organization.")
             .WithDescription(
@@ -26,9 +26,9 @@ internal static class UserEndpoints
             .Produces<IReadOnlyList<ProductUserResponse>>()
             .Produces(StatusCodes.Status403Forbidden);
 
-        group.MapPost("/get-access", (HttpContext http, GetUserAccessBody body, GetUserAccessHandler handler)
+        group.MapGet("/{userId}/access", (HttpContext http, string userId, string productId, string organizationId, GetUserAccessHandler handler)
                 => EndpointSupport.ToResult(
-                    handler.Handle(EndpointSupport.Context(http, body.ProductId, body.OrganizationId), body.UserId)))
+                    handler.Handle(EndpointSupport.Context(http, productId, organizationId), userId)))
             .WithName("GetUserAccess")
             .WithSummary("Shows what one user effectively holds here, and through which grants.")
             .WithDescription(

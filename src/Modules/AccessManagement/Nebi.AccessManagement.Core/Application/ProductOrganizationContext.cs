@@ -42,6 +42,24 @@ internal sealed class AccessContextGuard
     }
 
     /// <summary>Resolves the context and checks one administrative permission.</summary>
+    /// <summary>
+    /// Resolves the context an administrative operation runs in, and decides whether the actor
+    /// may act in it.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The order is deliberate. Existence first, so a caller learns "no such product" rather than
+    /// "forbidden" for a typo. Then platform authority, which is administrative and unconditional
+    /// — a platform administrator must be able to administer a disabled organization or a product
+    /// an organization no longer has, because recovering those states is precisely their job.
+    /// </para>
+    /// <para>
+    /// Everyone else then passes three gates: the organization and product must be active, the
+    /// <c>access</c> product is platform-managed and refused outright, and the product must be
+    /// enabled for this organization. Only then is the ordinary per-organization administrative
+    /// permission consulted.
+    /// </para>
+    /// </remarks>
     public OperationResult<AccessConfigurationView> Require(AccessContext context, string permissionKey)
     {
         var view = _store.Read();
@@ -59,22 +77,48 @@ internal sealed class AccessContextGuard
             return OperationResult<AccessConfigurationView>.NotFound("Product", context.ProductId);
         }
 
-        if (product.Status != EntityStatus.Active)
-        {
-            return OperationResult<AccessConfigurationView>.Conflict(
-                $"Product '{context.ProductId}' is disabled and its access configuration cannot be changed.");
-        }
-
         var organization = view.FindOrganization(context.OrganizationId);
         if (organization is null)
         {
             return OperationResult<AccessConfigurationView>.NotFound("Organization", context.OrganizationId);
         }
 
+        // Platform authority: administrative, and not restricted to one organization. It stops
+        // here deliberately — it has granted no product permission to anybody, and the decision
+        // engine never reads it.
+        if (view.IsPlatformAdministrator(context.ActorId))
+        {
+            return OperationResult<AccessConfigurationView>.Success(view);
+        }
+
+        if (product.Status != EntityStatus.Active)
+        {
+            return OperationResult<AccessConfigurationView>.Conflict(
+                $"Product '{context.ProductId}' is disabled and its access configuration cannot be changed.");
+        }
+
         if (organization.Status != EntityStatus.Active)
         {
             return OperationResult<AccessConfigurationView>.Conflict(
                 $"Organization '{context.OrganizationId}' is disabled.");
+        }
+
+        // The access product carries the administrative permissions themselves. Letting an
+        // organization administrator configure it would let them appoint further administrators,
+        // or grant themselves whatever they were missing, through ordinary role and group
+        // operations. Appointment is a platform operation instead.
+        if (IsAccessProduct(context.ProductId))
+        {
+            return OperationResult<AccessConfigurationView>.Forbidden(
+                $"Product '{context.ProductId}' holds the administrative permissions and is managed by the " +
+                "Platform Administrator. Organization administrators are assigned through the platform API.");
+        }
+
+        if (!view.IsProductEnabledForOrganization(context.OrganizationId, context.ProductId))
+        {
+            return OperationResult<AccessConfigurationView>.Conflict(
+                $"Product '{context.ProductId}' is not enabled for organization '{context.OrganizationId}'. " +
+                "A Platform Administrator must enable it first.");
         }
 
         var authorized = _authorizer.Authorize(new AdministrativeAction(
@@ -87,6 +131,9 @@ internal sealed class AccessContextGuard
             ? OperationResult<AccessConfigurationView>.Success(view)
             : OperationResult<AccessConfigurationView>.From(authorized);
     }
+
+    internal static bool IsAccessProduct(string? productId)
+        => string.Equals(productId, AdministrativePermissions.AccessProductId, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Refuses a change that would widen the actor's own access.
