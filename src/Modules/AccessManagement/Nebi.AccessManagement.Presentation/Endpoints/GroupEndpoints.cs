@@ -68,9 +68,9 @@ internal static class GroupEndpoints
                 => EndpointSupport.ToNoContent(
                     handler.Handle(EndpointSupport.Context(http, productId, organizationId), groupId)))
             .WithName("DeleteGroup")
-            .WithSummary("Deletes a group, its memberships and its grants.")
+            .WithSummary("Deletes a group, its memberships and its assignments.")
             .WithDescription(
-                "Cascades to the memberships, grants and grant scope rows that only existed because of " +
+                "Cascades to the memberships, assignments and assignment scope rows that only existed because of " +
                 "the group, in one commit. The audit record keeps the group name.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)

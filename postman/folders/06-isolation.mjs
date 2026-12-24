@@ -1,0 +1,393 @@
+/** Folders 22 and 23: the two boundaries, tested in both directions. */
+
+import {
+  ACCESS, SEED,
+  request, ctx, status, problem, capture, unique,
+  decide, verdict, via, viaExactly, viaEmpty,
+} from '../lib/kit.mjs';
+
+export default function build(folder) {
+  // 22 ------------------------------------------------------------------------------------------
+
+  folder(
+    '22 Organization isolation',
+    'A change in one organization is a change to that organization only, and the boundary holds ' +
+      'in both directions. Every refusal here is preceded by a read that proves the resource it ' +
+      'names really exists in the other organization, so a 404 cannot pass for isolation when the ' +
+      'thing simply was not there.',
+    [
+      request({
+        name: 'The org-b role really exists, read from org-b',
+        method: 'GET',
+        path: `${ACCESS}/roles/${SEED.crmAdminRoleB}`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        tests: [
+          status(200),
+          `pm.test("it is a role of ${SEED.orgB}", () =>`,
+          `  pm.expect(pm.response.json().organizationId).to.eql("${SEED.orgB}"));`,
+        ],
+      }),
+      request({
+        name: 'and from org-a it cannot be read',
+        method: 'GET',
+        path: `${ACCESS}/roles/${SEED.crmAdminRoleB}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: problem(404, 'not_found'),
+      }),
+      request({
+        name: 'nor modified',
+        method: 'PUT',
+        path: `${ACCESS}/roles/${SEED.crmAdminRoleB}/permissions/crm.customer.list`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: problem(404, 'not_found'),
+      }),
+      request({
+        name: 'nor renamed',
+        method: 'PUT',
+        path: `${ACCESS}/roles/${SEED.crmAdminRoleB}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        body: { name: unique('Hijacked') },
+        tests: problem(404, 'not_found'),
+      }),
+      request({
+        name: 'nor deleted',
+        method: 'DELETE',
+        path: `${ACCESS}/roles/${SEED.crmAdminRoleB}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: problem(404, 'not_found'),
+      }),
+      request({
+        name: 'and after all of that it is exactly as it was',
+        method: 'GET',
+        path: `${ACCESS}/roles/${SEED.crmAdminRoleB}`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        tests: [
+          status(200),
+          'pm.test("the four seeded keys", () => pm.expect(pm.response.json().permissionKeys.sort()).to.eql(',
+          '  ["crm.customer.create", "crm.customer.list", "crm.customer.read", "crm.customer.update"]));',
+          'pm.test("and its own name", () => pm.expect(pm.response.json().name).to.eql("CRM Administrator"));',
+        ],
+      }),
+      request({
+        name: 'The org-b group really exists, read from org-b',
+        method: 'GET',
+        path: `${ACCESS}/groups/${SEED.crmAdminsB}`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        tests: [
+          status(200),
+          `pm.test("with ${SEED.dualOrgCrmUser} in it", () =>`,
+          `  pm.expect(pm.response.json().memberUserIds).to.include("${SEED.dualOrgCrmUser}"));`,
+        ],
+      }),
+      request({
+        name: 'and group membership cannot be arranged across the boundary',
+        method: 'PUT',
+        path: `${ACCESS}/groups/${SEED.crmAdminsB}/members/${SEED.plainUser}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: problem(404, 'not_found'),
+      }),
+      request({
+        name: 'and the org-b group is untouched',
+        method: 'GET',
+        path: `${ACCESS}/groups/${SEED.crmAdminsB}`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        tests: [
+          status(200),
+          `pm.test("${SEED.plainUser} did not appear", () =>`,
+          `  pm.expect(pm.response.json().memberUserIds).to.not.include("${SEED.plainUser}"));`,
+        ],
+      }),
+      request({
+        name: 'Lists never cross the boundary',
+        method: 'GET',
+        path: `${ACCESS}/groups`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [
+          status(200),
+          'const ids = pm.response.json().map((g) => g.groupId);',
+          `pm.test("the org-a group is here", () => pm.expect(ids).to.include("${SEED.crmAdminsA}"));`,
+          `pm.test("the org-b group is not", () => pm.expect(ids).to.not.include("${SEED.crmAdminsB}"));`,
+        ],
+      }),
+      request({
+        name: 'A user of both organizations is answered separately in each',
+        method: 'GET',
+        path: `${ACCESS}/users/${SEED.dualOrgCrmUser}/access`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [
+          status(200),
+          'pm.test("two assignments in org-a", () => pm.expect(pm.response.json().assignments).to.have.lengthOf(2));',
+          'pm.test("all of them belonging to org-a", () =>',
+          '  pm.expect(pm.response.json().organizationId).to.eql("org-a"));',
+        ],
+      }),
+      request({
+        name: 'and in the other',
+        method: 'GET',
+        path: `${ACCESS}/users/${SEED.dualOrgCrmUser}/access`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        tests: [
+          status(200),
+          'pm.test("one assignment in org-b", () => pm.expect(pm.response.json().assignments).to.have.lengthOf(1));',
+        ],
+      }),
+      request({
+        name: 'The decision in org-a names only org-a assignments',
+        method: 'POST',
+        path: '/authz/decide',
+        auth: null,
+        body: decide({ user: SEED.dualOrgCrmUser, organization: SEED.orgA, product: SEED.crm, key: 'crm.customer.list' }),
+        tests: viaExactly(true, 'allowed', [SEED.crmAdminAssignmentA, SEED.crmOperatorAssignmentA]),
+      }),
+      request({
+        name: 'and the decision in org-b names only the org-b one',
+        method: 'POST',
+        path: '/authz/decide',
+        auth: null,
+        body: decide({ user: SEED.dualOrgCrmUser, organization: SEED.orgB, product: SEED.crm, key: 'crm.customer.list' }),
+        tests: viaExactly(true, 'allowed', [SEED.crmAdminAssignmentB]),
+      }),
+      request({
+        name: 'Membership of one organization confers nothing in another',
+        method: 'POST',
+        path: '/authz/decide',
+        auth: null,
+        body: decide({ user: SEED.hrManager, organization: SEED.orgB, product: SEED.crm, key: 'crm.customer.list' }),
+        tests: viaEmpty('organization_not_a_member'),
+      }),
+      request({
+        name: 'A change made in one organization is invisible in the other: a new role in org-a',
+        method: 'POST',
+        path: `${ACCESS}/roles`,
+        query: ctx(SEED.crm, SEED.orgA),
+        body: { name: unique('Isolation shared name'), permissionKeys: ['crm.customer.read'] },
+        tests: [status(201), ...capture('isoRoleAId', 'roleId')],
+      }),
+      request({
+        name: 'the same name in org-b is a different role entirely',
+        method: 'POST',
+        path: `${ACCESS}/roles`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        body: { name: unique('Isolation shared name'), permissionKeys: ['crm.customer.list'] },
+        tests: [
+          status(201),
+          ...capture('isoRoleBId', 'roleId'),
+          'pm.test("a different identifier", () =>',
+          '  pm.expect(pm.response.json().roleId).to.not.eql(pm.environment.get("isoRoleAId")));',
+        ],
+      }),
+      request({
+        name: 'each keeps its own permission set',
+        method: 'GET',
+        path: `${ACCESS}/roles/{{isoRoleAId}}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [
+          status(200),
+          'pm.test("org-a has read", () => pm.expect(pm.response.json().permissionKeys).to.eql(["crm.customer.read"]));',
+        ],
+      }),
+      request({
+        name: 'and the other its own',
+        method: 'GET',
+        path: `${ACCESS}/roles/{{isoRoleBId}}`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        tests: [
+          status(200),
+          'pm.test("org-b has list", () => pm.expect(pm.response.json().permissionKeys).to.eql(["crm.customer.list"]));',
+        ],
+      }),
+      request({
+        name: 'neither is listed in the other organization',
+        method: 'GET',
+        path: `${ACCESS}/roles`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [
+          status(200),
+          'const ids = pm.response.json().map((r) => r.roleId);',
+          'pm.test("the org-a one is here", () => pm.expect(ids).to.include(pm.environment.get("isoRoleAId")));',
+          'pm.test("the org-b one is not", () => pm.expect(ids).to.not.include(pm.environment.get("isoRoleBId")));',
+        ],
+      }),
+      request({
+        name: 'Clean up: delete the org-a role',
+        method: 'DELETE',
+        path: `${ACCESS}/roles/{{isoRoleAId}}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [status(204)],
+      }),
+      request({
+        name: 'Clean up: delete the org-b role',
+        method: 'DELETE',
+        path: `${ACCESS}/roles/{{isoRoleBId}}`,
+        query: ctx(SEED.crm, SEED.orgB),
+        auth: 'tokenOrgAdminB',
+        tests: [status(204)],
+      }),
+    ],
+  );
+
+  // 23 ------------------------------------------------------------------------------------------
+
+  folder(
+    '23 Product isolation',
+    'A key is spendable only in the product that declares it, a group and a role of different ' +
+      'products cannot be joined, and the same name in two products names two different things.',
+    [
+      request({
+        name: 'An HR role',
+        method: 'POST',
+        path: `${ACCESS}/roles`,
+        query: ctx(SEED.hr, SEED.orgA),
+        body: { name: unique('Product shared name'), permissionKeys: ['hr.employee.list'] },
+        tests: [status(201), ...capture('prodHrRoleId', 'roleId')],
+      }),
+      request({
+        name: 'A CRM role of the same name',
+        method: 'POST',
+        path: `${ACCESS}/roles`,
+        query: ctx(SEED.crm, SEED.orgA),
+        body: { name: unique('Product shared name'), permissionKeys: ['crm.customer.list'] },
+        tests: [
+          status(201),
+          ...capture('prodCrmRoleId', 'roleId'),
+          'pm.test("a different role", () =>',
+          '  pm.expect(pm.response.json().roleId).to.not.eql(pm.environment.get("prodHrRoleId")));',
+        ],
+      }),
+      request({
+        name: 'The CRM role cannot be read from HR',
+        method: 'GET',
+        path: `${ACCESS}/roles/{{prodCrmRoleId}}`,
+        query: ctx(SEED.hr, SEED.orgA),
+        tests: problem(404, 'not_found'),
+      }),
+      request({
+        name: 'An HR key cannot be attached to a CRM role',
+        method: 'PUT',
+        path: `${ACCESS}/roles/{{prodCrmRoleId}}/permissions/hr.employee.list`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [
+          ...problem(400, 'validation_failed'),
+          'pm.test("the message names the owning product", () =>',
+          '  pm.expect(JSON.stringify(problemBody)).to.include("belongs to product"));',
+        ],
+      }),
+      request({
+        name: 'A CRM key cannot be attached to an HR role',
+        method: 'PUT',
+        path: `${ACCESS}/roles/{{prodHrRoleId}}/permissions/crm.customer.list`,
+        query: ctx(SEED.hr, SEED.orgA),
+        tests: problem(400, 'validation_failed'),
+      }),
+      request({
+        name: 'Neither refusal changed either role',
+        method: 'GET',
+        path: `${ACCESS}/roles/{{prodHrRoleId}}`,
+        query: ctx(SEED.hr, SEED.orgA),
+        tests: [
+          status(200),
+          'pm.test("the HR role still carries only its own key", () =>',
+          '  pm.expect(pm.response.json().permissionKeys).to.eql(["hr.employee.list"]));',
+        ],
+      }),
+      request({
+        name: 'A CRM group',
+        method: 'POST',
+        path: `${ACCESS}/groups`,
+        query: ctx(SEED.crm, SEED.orgA),
+        body: { name: unique('Product desk') },
+        tests: [status(201), ...capture('prodCrmGroupId', 'groupId')],
+      }),
+      request({
+        name: 'An HR role cannot be assigned to a CRM group',
+        method: 'PUT',
+        path: `${ACCESS}/groups/{{prodCrmGroupId}}/roles/{{prodHrRoleId}}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: problem(404, 'not_found'),
+      }),
+      request({
+        name: 'and the group holds no roles as a result',
+        method: 'GET',
+        path: `${ACCESS}/groups/{{prodCrmGroupId}}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [status(200), 'pm.test("no roles", () => pm.expect(pm.response.json().roleIds).to.be.empty);'],
+      }),
+      request({
+        name: 'A key is spendable only in the product that declares it',
+        method: 'POST',
+        path: '/authz/decide',
+        auth: null,
+        body: decide({ user: SEED.hrManager, organization: SEED.orgA, product: SEED.crm, key: 'hr.employee.list' }),
+        tests: viaEmpty('permission_product_mismatch'),
+      }),
+      request({
+        name: 'and the other way round',
+        method: 'POST',
+        path: '/authz/decide',
+        auth: null,
+        body: decide({ user: SEED.hrManager, organization: SEED.orgA, product: SEED.hr, key: 'crm.customer.list' }),
+        tests: viaEmpty('permission_product_mismatch'),
+      }),
+      request({
+        name: 'One user, two products, two different effective sets',
+        method: 'GET',
+        path: `${ACCESS}/users/${SEED.hrManager}/access`,
+        query: ctx(SEED.hr, SEED.orgA),
+        tests: [
+          status(200),
+          'pm.test("the HR keys", () =>',
+          '  pm.expect(pm.response.json().configuredPermissions).to.include("hr.employee.update"));',
+          'pm.test("and no CRM key", () =>',
+          '  pm.expect(pm.response.json().configuredPermissions).to.not.include("crm.customer.list"));',
+        ],
+      }),
+      request({
+        name: 'and in the other product',
+        method: 'GET',
+        path: `${ACCESS}/users/${SEED.hrManager}/access`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [
+          status(200),
+          'pm.test("the CRM keys", () =>',
+          '  pm.expect(pm.response.json().configuredPermissions.sort()).to.eql(["crm.customer.list", "crm.customer.read"]));',
+        ],
+      }),
+      request({
+        name: 'A decision in a product the user holds nothing in is denied for want of an assignment',
+        method: 'POST',
+        path: '/authz/decide',
+        auth: null,
+        body: decide({ user: SEED.hrManager, organization: SEED.orgA, product: SEED.chat, key: 'chat.message.send' }),
+        tests: viaEmpty('no_grant'),
+      }),
+      request({
+        name: 'Clean up: delete the CRM group',
+        method: 'DELETE',
+        path: `${ACCESS}/groups/{{prodCrmGroupId}}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [status(204)],
+      }),
+      request({
+        name: 'Clean up: delete the CRM role',
+        method: 'DELETE',
+        path: `${ACCESS}/roles/{{prodCrmRoleId}}`,
+        query: ctx(SEED.crm, SEED.orgA),
+        tests: [status(204)],
+      }),
+      request({
+        name: 'Clean up: delete the HR role',
+        method: 'DELETE',
+        path: `${ACCESS}/roles/{{prodHrRoleId}}`,
+        query: ctx(SEED.hr, SEED.orgA),
+        tests: [status(204)],
+      }),
+    ],
+  );
+}

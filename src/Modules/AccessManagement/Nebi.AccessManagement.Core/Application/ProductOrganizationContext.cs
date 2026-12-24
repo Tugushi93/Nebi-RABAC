@@ -105,7 +105,7 @@ internal sealed class AccessContextGuard
 
         // The access product carries the administrative permissions themselves. Letting an
         // organization administrator configure it would let them appoint further administrators,
-        // or grant themselves whatever they were missing, through ordinary role and group
+        // or assignment themselves whatever they were missing, through ordinary role and group
         // operations. Appointment is a platform operation instead.
         if (IsAccessProduct(context.ProductId))
         {
@@ -139,7 +139,7 @@ internal sealed class AccessContextGuard
     /// Refuses a change that would widen the actor's own access.
     /// </summary>
     /// <remarks>
-    /// An administrator who can grant access can grant it to themselves, which turns the right to
+    /// An administrator who can assignment access can assignment it to themselves, which turns the right to
     /// administer into the right to hold everything. Routing such a change through someone else
     /// keeps the two apart. This is the guard from section 3.9 of the developer package, in its
     /// narrow form: it covers changes that reach the actor through the group being changed.

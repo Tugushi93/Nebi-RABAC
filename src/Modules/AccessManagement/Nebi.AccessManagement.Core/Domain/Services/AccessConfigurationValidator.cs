@@ -33,7 +33,7 @@ internal static class AccessConfigurationValidator
         var permissions = draft.Permissions.ToDictionary(p => p.PermissionKey, StringComparer.OrdinalIgnoreCase);
         var roles = draft.Roles.ToDictionary(role => role.RoleId, StringComparer.OrdinalIgnoreCase);
         var groups = draft.Groups.ToDictionary(group => group.GroupId, StringComparer.OrdinalIgnoreCase);
-        var grants = draft.GroupRoles.ToDictionary(grant => grant.GrantId, StringComparer.OrdinalIgnoreCase);
+        var assignments = draft.Assignments.ToDictionary(assignment => assignment.AssignmentId, StringComparer.OrdinalIgnoreCase);
         var departments = draft.Departments.ToDictionary(d => d.DepartmentId, StringComparer.OrdinalIgnoreCase);
         var employees = draft.Employees.ToDictionary(e => e.EmployeeId, StringComparer.OrdinalIgnoreCase);
         var brands = draft.Brands.ToDictionary(brand => brand.BrandId, StringComparer.OrdinalIgnoreCase);
@@ -41,20 +41,36 @@ internal static class AccessConfigurationValidator
 
         Unique(draft.Groups.Select(group => group.GroupId), "Group", errors);
         Unique(draft.Roles.Select(role => role.RoleId), "Role", errors);
-        Unique(draft.GroupRoles.Select(grant => grant.GrantId), "Grant", errors);
+        Unique(draft.Assignments.Select(assignment => assignment.AssignmentId), "Assignment", errors);
         Unique(draft.Permissions.Select(p => p.PermissionKey), "Permission", errors);
-        Unique(draft.ScopeAssignments.Select(scope => scope.ScopeId), "ScopeAssignment", errors);
+        Unique(draft.AssignmentScopes.Select(scope => scope.AssignmentScopeId), "AssignmentScope", errors);
         Unique(draft.DirectoryGroups.Select(group => group.DirectoryGroupId), "DirectoryGroup", errors);
 
-        var memberships = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // A membership carries its own identifier because group membership references it, and a
+        // user has at most one membership per organization — two would make "this user's
+        // membership of org-a" ambiguous for every group they are in.
+        Unique(
+            draft.OrganizationMemberships.Select(membership => membership.MembershipId),
+            "OrganizationMembership",
+            errors);
+
+        var membershipsById = new Dictionary<string, OrganizationMembership>(StringComparer.OrdinalIgnoreCase);
+        var membershipPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var membership in draft.OrganizationMemberships)
         {
-            Require(users, membership.UserId, "OrganizationMembership", "user", errors);
-            Require(organizations, membership.OrganizationId, "OrganizationMembership", "organization", errors);
+            var label = $"OrganizationMembership({membership.MembershipId})";
 
-            if (membership.Status == EntityStatus.Active)
+            Require(users, membership.UserId, label, "user", errors);
+            Require(organizations, membership.OrganizationId, label, "organization", errors);
+
+            membershipsById[membership.MembershipId] = membership;
+
+            if (!membershipPairs.Add(membership.UserId + "" + membership.OrganizationId))
             {
-                memberships.Add(membership.UserId + "" + membership.OrganizationId);
+                errors.Add(
+                    $"{label}: user '{membership.UserId}' already has a membership of organization " +
+                    $"'{membership.OrganizationId}'.");
             }
         }
 
@@ -142,11 +158,11 @@ internal static class AccessConfigurationValidator
             Require(products, permission.ProductId, $"Permission({permission.PermissionKey})", "product", errors);
         }
 
-        ValidateGroupMemberships(draft, users, groups, memberships, errors);
+        ValidateGroupMemberships(draft, membershipsById, groups, errors);
         ValidateRolePermissions(draft, roles, permissions, errors);
-        ValidateGrants(draft, groups, roles, errors);
+        ValidateAssignments(draft, groups, roles, organizations, errors);
         ValidateDirectoryGroups(draft, organizations, employees, errors);
-        ValidateScopes(draft, grants, groups, directoryGroups, employees, brands, errors);
+        ValidateScopes(draft, assignments, groups, directoryGroups, employees, brands, errors);
 
         foreach (var employee in draft.Employees)
         {
@@ -168,20 +184,35 @@ internal static class AccessConfigurationValidator
         return errors;
     }
 
+    /// <summary>
+    /// Group membership: one organization membership placed in one group.
+    /// </summary>
+    /// <remarks>
+    /// The organization check is the important one. A group grants access inside its
+    /// organization, so joining it to a membership of a different organization would hand
+    /// somebody access across a boundary nothing else in the system would stop. Because the link
+    /// is to the membership rather than to the user, the two organizations are both present and
+    /// the comparison is direct.
+    /// </remarks>
     private static void ValidateGroupMemberships(
         AccessConfigurationDraft draft,
-        IReadOnlySet<string> users,
+        IReadOnlyDictionary<string, OrganizationMembership> memberships,
         IReadOnlyDictionary<string, Group> groups,
-        IReadOnlySet<string> activeMemberships,
         List<string> errors)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var link in draft.UserGroups)
+        foreach (var link in draft.GroupMemberships)
         {
-            var label = $"UserGroup({link.UserId} in {link.GroupId})";
+            var label = $"GroupMembership({link.OrganizationMembershipId} in {link.GroupId})";
 
-            Require(users, link.UserId, label, "user", errors);
+            if (!memberships.TryGetValue(link.OrganizationMembershipId, out var membership))
+            {
+                errors.Add(
+                    $"{label}: references organization membership '{link.OrganizationMembershipId}', " +
+                    "which does not exist.");
+                continue;
+            }
 
             if (!groups.TryGetValue(link.GroupId, out var group))
             {
@@ -189,19 +220,16 @@ internal static class AccessConfigurationValidator
                 continue;
             }
 
-            if (!seen.Add(link.UserId + "" + link.GroupId))
+            if (!seen.Add(link.OrganizationMembershipId + "␟" + link.GroupId))
             {
                 errors.Add($"{label}: duplicate membership.");
             }
 
-            // Organization isolation. A group grants access inside its organization, so placing
-            // someone in it who does not belong to that organization would hand them access
-            // across a boundary nothing else in the system would stop.
-            if (!activeMemberships.Contains(link.UserId + "" + group.OrganizationId))
+            if (!Matches(membership.OrganizationId, group.OrganizationId))
             {
                 errors.Add(
-                    $"{label}: the user has no active membership of organization '{group.OrganizationId}', " +
-                    "which the group belongs to.");
+                    $"{label}: the membership belongs to organization '{membership.OrganizationId}' but the " +
+                    $"group belongs to organization '{group.OrganizationId}'.");
             }
         }
     }
@@ -246,36 +274,49 @@ internal static class AccessConfigurationValidator
         }
     }
 
-    private static void ValidateGrants(
+    /// <summary>
+    /// Assignments: the central entity, and the one place these invariants cannot be forgotten.
+    /// </summary>
+    /// <remarks>
+    /// An assignment is what actually gives access, so all three organizations — its own, its
+    /// group's and its role's — must agree, and so must the group's and role's products. The
+    /// handlers check the same things and return a better message; this is the check that holds
+    /// for the published configuration however the change arrived.
+    /// </remarks>
+    private static void ValidateAssignments(
         AccessConfigurationDraft draft,
         IReadOnlyDictionary<string, Group> groups,
         IReadOnlyDictionary<string, Role> roles,
+        IReadOnlySet<string> organizations,
         List<string> errors)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var grant in draft.GroupRoles)
+        foreach (var assignment in draft.Assignments)
         {
-            var label = $"Grant({grant.GrantId})";
+            var label = $"Assignment({assignment.AssignmentId})";
 
-            if (!groups.TryGetValue(grant.GroupId, out var group))
+            Require(organizations, assignment.OrganizationId, label, "organization", errors);
+
+            if (!groups.TryGetValue(assignment.GroupId, out var group))
             {
-                errors.Add($"{label}: references group '{grant.GroupId}', which does not exist.");
+                errors.Add($"{label}: references group '{assignment.GroupId}', which does not exist.");
                 continue;
             }
 
-            if (!roles.TryGetValue(grant.RoleId, out var role))
+            if (!roles.TryGetValue(assignment.RoleId, out var role))
             {
-                errors.Add($"{label}: references role '{grant.RoleId}', which does not exist.");
+                errors.Add($"{label}: references role '{assignment.RoleId}', which does not exist.");
                 continue;
             }
 
-            if (!seen.Add(grant.GroupId + "" + grant.RoleId))
+            if (!seen.Add(assignment.GroupId + "␟" + assignment.RoleId))
             {
-                errors.Add($"{label}: role '{grant.RoleId}' is already assigned to group '{grant.GroupId}'.");
+                errors.Add(
+                    $"{label}: role '{assignment.RoleId}' is already assigned to group '{assignment.GroupId}'.");
             }
 
-            // Product isolation again, at the point where access is actually granted.
+            // Product isolation, at the point where access is actually granted.
             if (!Matches(group.ProductId, role.ProductId))
             {
                 errors.Add(
@@ -283,15 +324,19 @@ internal static class AccessConfigurationValidator
                     $"product '{role.ProductId}'.");
             }
 
-            // Organization isolation, at the same point and for the same reason. A grant is what
-            // actually gives access, so this is the invariant that stops one organization's
-            // configuration from reaching into another's. The handlers check it too; this is the
-            // one that cannot be forgotten.
+            // Organization isolation, at the same point and for the same reason.
             if (!Matches(group.OrganizationId, role.OrganizationId))
             {
                 errors.Add(
                     $"{label}: group belongs to organization '{group.OrganizationId}' but role belongs to " +
                     $"organization '{role.OrganizationId}'.");
+            }
+
+            if (!Matches(assignment.OrganizationId, group.OrganizationId))
+            {
+                errors.Add(
+                    $"{label}: the assignment belongs to organization '{assignment.OrganizationId}' but its " +
+                    $"group belongs to organization '{group.OrganizationId}'.");
             }
         }
     }
@@ -381,7 +426,7 @@ internal static class AccessConfigurationValidator
     /// <remarks>
     /// The directory owns who is in which group; what this enforces is that a published group
     /// cannot reach outside its own organization. A group whose members came from elsewhere would
-    /// make a scope row naming it cross an organization boundary the grant does not cross.
+    /// make a scope row naming it cross an organization boundary the assignment does not cross.
     /// </remarks>
     private static void ValidateDirectoryGroups(
         AccessConfigurationDraft draft,
@@ -432,24 +477,24 @@ internal static class AccessConfigurationValidator
 
     private static void ValidateScopes(
         AccessConfigurationDraft draft,
-        IReadOnlyDictionary<string, GroupRole> grants,
+        IReadOnlyDictionary<string, Assignment> assignments,
         IReadOnlyDictionary<string, Group> groups,
         IReadOnlyDictionary<string, DirectoryGroup> directoryGroups,
         IReadOnlyDictionary<string, Employee> employees,
         IReadOnlyDictionary<string, Brand> brands,
         List<string> errors)
     {
-        foreach (var scope in draft.ScopeAssignments)
+        foreach (var scope in draft.AssignmentScopes)
         {
-            var label = $"ScopeAssignment({scope.ScopeId})";
+            var label = $"AssignmentScope({scope.AssignmentScopeId})";
 
-            if (!grants.TryGetValue(scope.GrantId, out var grant))
+            if (!assignments.TryGetValue(scope.AssignmentId, out var assignment))
             {
-                errors.Add($"{label}: references grant '{scope.GrantId}', which does not exist.");
+                errors.Add($"{label}: references assignment '{scope.AssignmentId}', which does not exist.");
                 continue;
             }
 
-            if (!groups.TryGetValue(grant.GroupId, out var group))
+            if (!groups.TryGetValue(assignment.GroupId, out var group))
             {
                 continue;
             }
@@ -470,9 +515,9 @@ internal static class AccessConfigurationValidator
                 continue;
             }
 
-            // A scope row must point at something inside the grant's own organization. Without
+            // A scope row must point at something inside the assignment's own organization. Without
             // this, naming a person or a directory group by identifier would reach across
-            // organizations even though the grant does not.
+            // organizations even though the assignment does not.
             var targetOrganization = scope.Kind switch
             {
                 ScopeKind.Person => employees.TryGetValue(scope.Value, out var employee) ? employee.OrganizationId : null,
@@ -488,7 +533,7 @@ internal static class AccessConfigurationValidator
             else if (!Matches(targetOrganization, group.OrganizationId))
             {
                 errors.Add(
-                    $"{label}: '{scope.Value}' belongs to organization '{targetOrganization}', but the grant " +
+                    $"{label}: '{scope.Value}' belongs to organization '{targetOrganization}', but the assignment " +
                     $"belongs to organization '{group.OrganizationId}'.");
             }
         }

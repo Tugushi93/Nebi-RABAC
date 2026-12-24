@@ -10,28 +10,28 @@ Feature: A role shared by two groups
     And a custom role "Shared Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
     And a group "Desk A" exists in "crm" of "org-a" as "$deskA"
     And a group "Desk B" exists in "crm" of "org-a" as "$deskB"
-    And role "$role" is assigned to group "$deskA" in "crm" of "org-a" as "$grantA"
-    And role "$role" is assigned to group "$deskB" in "crm" of "org-a" as "$grantB"
+    And role "$role" is assigned to group "$deskA" in "crm" of "org-a" as "$assignmentA"
+    And role "$role" is assigned to group "$deskB" in "crm" of "org-a" as "$assignmentB"
     And "user-bidzina" is a member of group "$deskA" in "crm" of "org-a"
     And "user-tamar" is a member of group "$deskB" in "crm" of "org-a"
 
   Scenario: Both users inherit the permissions of the shared role, each through their own assignment
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grantA"
+    And the assignments considered were "$assignmentA"
     When a gateway asks whether "user-tamar" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grantB"
+    And the assignments considered were "$assignmentB"
 
   Scenario: Adding a permission to the shared role reaches both groups
     When permission "crm.customer.update" is attached to role "$role" in "crm" of "org-a"
     Then the request answers HTTP 204
     When a gateway asks whether "user-bidzina" may "crm.customer.update" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grantA"
+    And access is granted through assignment "$assignmentA"
     When a gateway asks whether "user-tamar" may "crm.customer.update" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grantB"
+    And access is granted through assignment "$assignmentB"
 
   Scenario: Removing a permission from the shared role reaches both groups
     When permission "crm.customer.read" is removed from role "$role" in "crm" of "org-a"
@@ -51,7 +51,7 @@ Feature: A role shared by two groups
     And the reason is "no_grant"
     When a gateway asks whether "user-tamar" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grantB"
+    And the assignments considered were "$assignmentB"
     When group "$deskB" is read in "crm" of "org-a"
     Then the group holds roles "$role"
 
@@ -73,14 +73,14 @@ Feature: A role shared by two groups
     And the role carries permissions "crm.customer.read"
     When a gateway asks whether "user-tamar" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grantB"
+    And the assignments considered were "$assignmentB"
 
   Scenario: A user in both groups holds the permission through both assignments
     Given "user-tamar" is a member of group "$deskA" in "crm" of "org-a"
     When a gateway asks whether "user-tamar" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grantA, $grantB"
+    And the assignments considered were "$assignmentA, $assignmentB"
     When role "$role" is unassigned from group "$deskA" in "crm" of "org-a"
     And a gateway asks whether "user-tamar" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grantB"
+    And the assignments considered were "$assignmentB"

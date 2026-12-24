@@ -6,7 +6,10 @@ Feature: Organization administration
   cannot do is cross into another organization, enable a product, or reach the access product
   that carries the administrative permissions themselves.
 
-  Scenario: An Organization Administrator manages every enabled product in their organization
+  Scenario: An Organization Administrator reads the configuration of every enabled product
+    # Reach, not authority: this says the administrative surface of each enabled product answers
+    # them. What they may actually do with it is proved by performing the writes, in
+    # AL.AdministratorLifecycle.
     Given the organization administrator of "org-a" is signed in
     When the roles of "hr" in "org-a" are listed
     Then the request succeeds
@@ -59,6 +62,10 @@ Feature: Organization administration
     Given the organization administrator of "org-a" is signed in
     When the Default Role template "tmpl-crm-operator" is given permissions "crm.customer.create"
     Then the request is refused with HTTP 403
+    # The template is global. A refused write must leave it as it was for every organization.
+    Given the Platform Administrator is signed in
+    When the Default Role template "tmpl-crm-operator" is read
+    Then the template carries permissions "crm.customer.list, crm.customer.read"
 
   Scenario: Revoking administrative privileges stops subsequent administrative operations
     Given the Platform Administrator is signed in

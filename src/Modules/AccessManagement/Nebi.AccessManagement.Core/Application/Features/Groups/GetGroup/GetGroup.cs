@@ -33,6 +33,6 @@ internal sealed class GetGroupHandler
             group.ProductId,
             group.OrganizationId,
             view.GetGroupMembers(group.GroupId),
-            [.. view.GetGrantsOfGroup(group.GroupId).Select(grant => grant.RoleId)]));
+            [.. view.GetAssignmentsOfGroup(group.GroupId).Select(assignment => assignment.RoleId)]));
     }
 }

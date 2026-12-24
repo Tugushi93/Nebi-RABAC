@@ -2,14 +2,14 @@ using Nebi.AccessManagement.Core.Application.Features.Groups.UpdateGroup;
 using Nebi.AccessManagement.Core.Domain.Entities;
 using Nebi.AccessManagement.Core.Domain.Ports;
 
-namespace Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureGrantScope;
+namespace Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureAssignmentScope;
 
 /// <param name="Scopes">
-/// The complete reach of the grant after this call. Sending the whole set rather than appending
+/// The complete reach of the assignment after this call. Sending the whole set rather than appending
 /// one row makes the result of the call unambiguous and lets a narrowing change be made in one
-/// commit, instead of leaving the grant briefly reaching the union of old and new.
+/// commit, instead of leaving the assignment briefly reaching the union of old and new.
 /// </param>
-public sealed record ConfigureGrantScopeRequest(IReadOnlyList<ScopeRowRequest> Scopes);
+public sealed record ConfigureAssignmentScopeRequest(IReadOnlyList<ScopeRowRequest> Scopes);
 
 /// <param name="Kind">Person, DirectoryGroup, EveryoneInOrganization, Self, Brand or AllBrandsOfOrganization.</param>
 /// <param name="Value">
@@ -19,7 +19,7 @@ public sealed record ConfigureGrantScopeRequest(IReadOnlyList<ScopeRowRequest> S
 /// </para>
 /// <para>
 /// Forbidden for Self, EveryoneInOrganization and AllBrandsOfOrganization, which take their
-/// meaning from the asker and the grant. Supplying one is refused rather than ignored: a value
+/// meaning from the asker and the assignment. Supplying one is refused rather than ignored: a value
 /// there describes a reach the kind cannot express, and dropping it would store a broader one
 /// than was asked for.
 /// </para>
@@ -27,20 +27,20 @@ public sealed record ConfigureGrantScopeRequest(IReadOnlyList<ScopeRowRequest> S
 public sealed record ScopeRowRequest(string Kind, string? Value = null);
 
 /// <summary>
-/// Replaces the reach of one grant.
+/// Replaces the reach of one assignment.
 /// </summary>
 /// <remarks>
-/// Scope rows are only meaningful against a grant whose role carries scope-bearing permissions,
+/// Scope rows are only meaningful against a assignment whose role carries scope-bearing permissions,
 /// and only in products that declare ScopedRbac. Both are checked here rather than left to fail
 /// quietly at decision time as no_scope_row.
 /// </remarks>
-internal sealed class ConfigureGrantScopeHandler
+internal sealed class ConfigureAssignmentScopeHandler
 {
     private readonly AccessContextGuard _guard;
     private readonly IAccessConfigurationStore _store;
     private readonly ProductIntegrations.ProductIntegrationRegistry _integrations;
 
-    public ConfigureGrantScopeHandler(
+    public ConfigureAssignmentScopeHandler(
         AccessContextGuard guard,
         IAccessConfigurationStore store,
         ProductIntegrations.ProductIntegrationRegistry integrations)
@@ -50,35 +50,35 @@ internal sealed class ConfigureGrantScopeHandler
         _integrations = integrations;
     }
 
-    public OperationResult<GrantScopeResponse> Handle(AccessContext context, string grantId, ConfigureGrantScopeRequest request)
+    public OperationResult<AssignmentScopeResponse> Handle(AccessContext context, string assignmentId, ConfigureAssignmentScopeRequest request)
     {
         var guard = _guard.Require(context, AdministrativePermissions.ScopeManage);
         if (!guard.Succeeded)
         {
-            return OperationResult<GrantScopeResponse>.From(guard);
+            return OperationResult<AssignmentScopeResponse>.From(guard);
         }
 
         var view = guard.Value!;
-        var grant = view.FindGrant(grantId);
-        var group = grant is null ? null : view.FindGroup(grant.GroupId);
+        var assignment = view.FindAssignment(assignmentId);
+        var group = assignment is null ? null : view.FindGroup(assignment.GroupId);
 
-        if (grant is null || group is null || !UpdateGroupHandler.GroupBelongsToContext(group, context))
+        if (assignment is null || group is null || !UpdateGroupHandler.GroupBelongsToContext(group, context))
         {
-            return OperationResult<GrantScopeResponse>.NotFound("Grant", grantId);
+            return OperationResult<AssignmentScopeResponse>.NotFound("Assignment", assignmentId);
         }
 
         var product = view.FindProduct(context.ProductId)!;
         if (product.AuthorizationMode != AuthorizationMode.ScopedRbac)
         {
-            return OperationResult<GrantScopeResponse>.Invalid(
+            return OperationResult<AssignmentScopeResponse>.Invalid(
                 $"Product {context.ProductId} declares {product.AuthorizationMode}, which evaluates no scope. " +
                 "Configure the product as ScopedRbac first.");
         }
 
-        var selfGrant = AccessContextGuard.RefuseSelfGrant(view, context.ActorId, grant.GroupId);
+        var selfGrant = AccessContextGuard.RefuseSelfGrant(view, context.ActorId, assignment.GroupId);
         if (!selfGrant.Succeeded)
         {
-            return OperationResult<GrantScopeResponse>.From(selfGrant);
+            return OperationResult<AssignmentScopeResponse>.From(selfGrant);
         }
 
         // Which scope kinds mean anything here depends on the data the product has. See
@@ -86,15 +86,15 @@ internal sealed class ConfigureGrantScopeHandler
         var supported = _integrations.SupportedScopeKinds(context.ProductId);
         if (supported.Count == 0)
         {
-            return OperationResult<GrantScopeResponse>.Invalid(
+            return OperationResult<AssignmentScopeResponse>.Invalid(
                 $"Product {context.ProductId} has no scope integration, so no scope kind can be expressed " +
                 "for it. Every scope-bearing decision in it would be denied with no_scope_row.");
         }
 
         // The whole requested set is validated before anything is written. A single bad row
-        // rejects the entire call, so a partially valid request can never leave the grant
+        // rejects the entire call, so a partially valid request can never leave the assignment
         // reaching some new rows and none of the old ones.
-        var rows = new List<ScopeAssignment>();
+        var rows = new List<AssignmentScope>();
         var errors = new List<string>();
         var index = 0;
 
@@ -128,12 +128,12 @@ internal sealed class ConfigureGrantScopeHandler
                     continue;
                 }
 
-                rows.Add(new ScopeAssignment(grantId + "-scope-" + position, grantId, kind, row.Value.Trim()));
+                rows.Add(new AssignmentScope(assignmentId + "-scope-" + position, assignmentId, kind, row.Value.Trim()));
                 continue;
             }
 
             // Self, EveryoneInOrganization and AllBrandsOfOrganization take their meaning from
-            // the asker and the grant. A supplied value describes a reach the kind cannot
+            // the asker and the assignment. A supplied value describes a reach the kind cannot
             // express — most often a directory group — and silently dropping it would store a
             // broader reach than the caller asked for. Omitted and null stay acceptable; any
             // other supplied value, including an empty or whitespace-only string, does not.
@@ -145,42 +145,42 @@ internal sealed class ConfigureGrantScopeHandler
                 continue;
             }
 
-            rows.Add(new ScopeAssignment(grantId + "-scope-" + position, grantId, kind, null));
+            rows.Add(new AssignmentScope(assignmentId + "-scope-" + position, assignmentId, kind, null));
         }
 
         if (errors.Count > 0)
         {
-            return OperationResult<GrantScopeResponse>.Invalid(string.Join(" ", errors));
+            return OperationResult<AssignmentScopeResponse>.Invalid(string.Join(" ", errors));
         }
 
         var commit = _store.Commit(context.ToCommitContext(), draft =>
         {
-            var previous = draft.ScopeAssignments.Where(scope => Same(scope.GrantId, grantId)).ToArray();
+            var previous = draft.AssignmentScopes.Where(scope => Same(scope.AssignmentId, assignmentId)).ToArray();
 
-            draft.ScopeAssignments.RemoveAll(scope => Same(scope.GrantId, grantId));
-            draft.ScopeAssignments.AddRange(rows);
+            draft.AssignmentScopes.RemoveAll(scope => Same(scope.AssignmentId, assignmentId));
+            draft.AssignmentScopes.AddRange(rows);
 
             return MutationOutcome.Changed(new AuditEntry(
-                "grant.scope.configured",
-                nameof(ScopeAssignment),
-                grantId,
+                "assignment.scope.configured",
+                nameof(AssignmentScope),
+                assignmentId,
                 Describe(previous),
                 Describe(rows)));
         });
 
         if (!commit.Succeeded)
         {
-            return OperationResult<GrantScopeResponse>.From(commit);
+            return OperationResult<AssignmentScopeResponse>.From(commit);
         }
 
-        return OperationResult<GrantScopeResponse>.Success(new GrantScopeResponse(
-            grantId,
-            grant.GroupId,
-            grant.RoleId,
-            [.. rows.Select(scope => new ScopeRowResponse(scope.ScopeId, scope.Kind.ToString(), scope.Value))]));
+        return OperationResult<AssignmentScopeResponse>.Success(new AssignmentScopeResponse(
+            assignmentId,
+            assignment.GroupId,
+            assignment.RoleId,
+            [.. rows.Select(scope => new AssignmentScopeRowResponse(scope.AssignmentScopeId, scope.Kind.ToString(), scope.Value))]));
     }
 
-    private static string Describe(IReadOnlyList<ScopeAssignment> scopes)
+    private static string Describe(IReadOnlyList<AssignmentScope> scopes)
         => scopes.Count == 0
             ? "(none)"
             : string.Join(", ", scopes.Select(scope =>

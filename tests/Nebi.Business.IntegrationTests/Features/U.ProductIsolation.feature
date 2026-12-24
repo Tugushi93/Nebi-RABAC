@@ -61,8 +61,8 @@ Feature: Product isolation
     Given the organization administrator of "org-a" is signed in
     And a custom role "CRM Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
     And a group "CRM Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "Person" "emp-a-finance-1" in "crm" of "org-a"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "Person" "emp-a-finance-1" in "crm" of "org-a"
     Then the request is refused with HTTP 400
     And the message mentions "evaluates no scope"
 
@@ -82,7 +82,7 @@ Feature: Product isolation
     Given the Platform Administrator is signed in
     When a gateway asks whether "user-nino" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-hr-manager"
+    And access is granted through assignment "assignment-a-hr-manager"
     When product "hr" is disabled for organization "org-a"
     Then the request succeeds
     When a gateway asks whether "user-nino" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
@@ -90,16 +90,16 @@ Feature: Product isolation
     And the reason is "product_not_enabled_for_organization"
     When a gateway asks whether "user-nino" may "crm.customer.list" in "crm" of "org-a"
     Then access is allowed
-    # Restoring brings back the grant and the reach configured on it, not an empty product.
+    # Restoring brings back the assignment and the reach configured on it, not an empty product.
     When product "hr" is enabled for organization "org-a"
     Then the request succeeds
-    When the scope of assignment "grant-a-hr-manager" in "org-a" is read
+    When the scope of assignment "assignment-a-hr-manager" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
     When a gateway asks whether "user-nino" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-hr-manager"
+    And access is granted through assignment "assignment-a-hr-manager"
     When a gateway asks whether "user-nino" may "hr.employee.update" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
@@ -125,11 +125,11 @@ Feature: Product isolation
     Then a Default role provisioned from template "tmpl-chat-participant" is listed
     # Membership is what finally grants it.
     When a group "Chat desk" is created in "chat" of "org-b"
-    And role "the provisioned tmpl-chat-participant" is assigned to group "the group" in "chat" of "org-b" as "$grant"
+    And role "the provisioned tmpl-chat-participant" is assigned to group "the group" in "chat" of "org-b" as "$assignment"
     And "user-mariam" is added to group "the group" in "chat" of "org-b"
     And a gateway asks whether "user-mariam" may "chat.message.send" in "chat" of "org-b"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
 
   Scenario: The permission catalog of a product contains only that product's keys
     Given the organization administrator of "org-a" is signed in

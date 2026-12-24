@@ -126,9 +126,9 @@ public class ModuleBoundaryTests
     [InlineData(typeof(Group))]
     [InlineData(typeof(Role))]
     [InlineData(typeof(Permission))]
-    [InlineData(typeof(GroupRole))]
-    [InlineData(typeof(ScopeAssignment))]
-    [InlineData(typeof(UserGroup))]
+    [InlineData(typeof(Assignment))]
+    [InlineData(typeof(AssignmentScope))]
+    [InlineData(typeof(GroupMembership))]
     [InlineData(typeof(Employee))]
     public void Entities_crossing_the_module_boundary_are_immutable(Type entityType)
     {

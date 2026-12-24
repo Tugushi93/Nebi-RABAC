@@ -12,7 +12,7 @@ Feature: Repeating an administrative operation
     And a group "Desk" exists in "crm" of "org-a" as "$group"
 
   Scenario: Adding the same member twice is a conflict and leaves one membership
-    Given role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    Given role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     When "user-bidzina" is added to group "$group" in "crm" of "org-a"
     Then the request answers HTTP 204
     When "user-bidzina" is added to group "$group" in "crm" of "org-a"
@@ -22,7 +22,7 @@ Feature: Repeating an administrative operation
     Then the group has members "user-bidzina"
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grant"
+    And the assignments considered were "$assignment"
 
   Scenario: Removing a member twice reports the second as not found
     Given "user-bidzina" is a member of group "$group" in "crm" of "org-a"
@@ -47,7 +47,7 @@ Feature: Repeating an administrative operation
     And the assignments considered were "$first"
 
   Scenario: Unassigning a role twice reports the second as not found
-    Given role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    Given role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     When role "$role" is unassigned from group "$group" in "crm" of "org-a"
     Then the request answers HTTP 204
     When role "$role" is unassigned from group "$group" in "crm" of "org-a"
@@ -80,19 +80,19 @@ Feature: Repeating an administrative operation
   Scenario: Configuring the same scope twice leaves the same rows
     Given a custom role "HR Desk" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$hrRole"
     And a group "HR Desk" exists in "hr" of "org-a" as "$hrGroup"
-    And role "$hrRole" is assigned to group "$hrGroup" in "hr" of "org-a" as "$hrGrant"
+    And role "$hrRole" is assigned to group "$hrGroup" in "hr" of "org-a" as "$hrAssignment"
     And "user-bidzina" is a member of group "$hrGroup" in "hr" of "org-a"
-    When the scope of assignment "$hrGrant" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
+    When the scope of assignment "$hrAssignment" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
     Then the request succeeds
-    When the scope of assignment "$hrGrant" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
+    When the scope of assignment "$hrAssignment" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
     Then the request succeeds
-    When the scope of assignment "$hrGrant" in "org-a" is read
+    When the scope of assignment "$hrAssignment" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And the assignments considered were "$hrGrant"
+    And the assignments considered were "$hrAssignment"
 
   Scenario: Removing scope twice answers the same both times
     # This expectation changed: the second removal used to answer 404 (recorded as OPEN-02). The
@@ -101,13 +101,13 @@ Feature: Repeating an administrative operation
     # AD.ScopeRemovalIdempotency.feature.
     Given a custom role "HR Desk" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$hrRole"
     And a group "HR Desk" exists in "hr" of "org-a" as "$hrGroup"
-    And role "$hrRole" is assigned to group "$hrGroup" in "hr" of "org-a" as "$hrGrant"
-    And the scope of assignment "$hrGrant" is "DirectoryGroup" "dg-a-finance" in "org-a"
-    When the scope of assignment "$hrGrant" in "org-a" is removed
+    And role "$hrRole" is assigned to group "$hrGroup" in "hr" of "org-a" as "$hrAssignment"
+    And the scope of assignment "$hrAssignment" is "DirectoryGroup" "dg-a-finance" in "org-a"
+    When the scope of assignment "$hrAssignment" in "org-a" is removed
     Then the request answers HTTP 204
-    When the scope of assignment "$hrGrant" in "org-a" is removed
+    When the scope of assignment "$hrAssignment" in "org-a" is removed
     Then the request answers HTTP 204
-    When the scope of assignment "$hrGrant" in "org-a" is read
+    When the scope of assignment "$hrAssignment" in "org-a" is read
     Then the assignment reaches nothing
 
   Scenario: Enabling an already enabled product changes nothing
@@ -120,7 +120,7 @@ Feature: Repeating an administrative operation
     Then exactly 2 Default roles are listed
     When a gateway asks whether "user-nino" may "crm.customer.list" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "grant-a-crm-operator"
+    And the assignments considered were "assignment-a-crm-operator"
 
   Scenario: Disabling an already disabled product changes nothing
     Given the Platform Administrator is signed in

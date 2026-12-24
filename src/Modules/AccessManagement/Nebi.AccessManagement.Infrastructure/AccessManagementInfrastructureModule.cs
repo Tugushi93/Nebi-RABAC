@@ -45,6 +45,7 @@ public static class AccessManagementInfrastructureModule
 
         services.AddSingleton<IProxyRoutingInspector, ConfiguredProxyRoutingInspector>();
         services.AddScoped<IAdministrativeAuthorizer, AdministrativeAuthorizer>();
+        services.AddScoped<IEffectiveAccessReader, EffectiveAccessReader>();
 
         return services;
     }

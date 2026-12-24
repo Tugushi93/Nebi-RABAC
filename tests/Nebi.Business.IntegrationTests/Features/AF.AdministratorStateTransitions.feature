@@ -26,7 +26,7 @@ Feature: Disabling and reactivating an administrator
     Then the request is refused with HTTP 403
     When permission "crm.customer.create" is attached to role "role-a-crm-operator" in "crm" of "org-a"
     Then the request is refused with HTTP 403
-    When the scope of assignment "grant-a-hr-manager" is set to "DirectoryGroup" "dg-a-it" in "org-a"
+    When the scope of assignment "assignment-a-hr-manager" is set to "DirectoryGroup" "dg-a-it" in "org-a"
     Then the request is refused with HTTP 403
 
     # Nothing happened while they were refused.
@@ -35,7 +35,7 @@ Feature: Disabling and reactivating an administrator
     Then the listed groups include "grp-a-crm-admins"
     When role "role-a-crm-operator" is read in "crm" of "org-a"
     Then the role carries permissions "crm.customer.list, crm.customer.read"
-    When the scope of assignment "grant-a-hr-manager" in "org-a" is read
+    When the scope of assignment "assignment-a-hr-manager" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
@@ -104,6 +104,13 @@ Feature: Disabling and reactivating an administrator
     # Platform authority is also what lets them reach another organization's configuration.
     When the roles of "crm" in "org-b" are listed
     Then the request is refused with HTTP 403
+    # And none of the refused writes left anything behind.
+    Given the account of "user-platform" is reactivated
+    And the Platform Administrator is signed in
+    When the organizations are listed
+    Then exactly 3 organizations are listed
+    When the administrators of organization "org-a" are listed
+    Then the administrators of the organization do not include "user-tamar"
 
   Scenario: Reactivating the Platform Administrator restores platform authority
     When the account of "user-platform" is disabled
@@ -120,7 +127,7 @@ Feature: Disabling and reactivating an administrator
 
   Scenario: A disabled administrator is denied the administrative permission itself
     # The control plane is protected by the data plane: the guard asks the decision engine, and
-    # the engine refuses a disabled account before it looks at any grant.
+    # the engine refuses a disabled account before it looks at any assignment.
     When a gateway asks whether "user-keti" may "access.group.manage" in "access" of "org-a"
     Then access is allowed
     When the account of "user-keti" is disabled
@@ -131,7 +138,7 @@ Feature: Disabling and reactivating an administrator
     When the account of "user-keti" is reactivated
     And a gateway asks whether "user-keti" may "access.group.manage" in "access" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-access-manager"
+    And access is granted through assignment "assignment-a-access-manager"
 
   Scenario: One administrator being switched off does not affect another organization's
     Given the Platform Administrator is signed in

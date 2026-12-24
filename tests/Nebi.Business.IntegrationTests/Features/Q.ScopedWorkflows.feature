@@ -13,28 +13,28 @@ Feature: Scoped workflows across several assignments
     # Group B: HR Viewer  — read only       — over Engineering.
     Given a custom role "Scoped Manager" exists in "hr" of "org-a" with permissions "hr.employee.read, hr.employee.update" as "$manager"
     And a group "Manager desk" exists in "hr" of "org-a" as "$groupA"
-    And role "$manager" is assigned to group "$groupA" in "hr" of "org-a" as "$grantA"
+    And role "$manager" is assigned to group "$groupA" in "hr" of "org-a" as "$assignmentA"
     And "user-bidzina" is a member of group "$groupA" in "hr" of "org-a"
-    And the scope of assignment "$grantA" in "org-a" is:
+    And the scope of assignment "$assignmentA" in "org-a" is:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
       | DirectoryGroup | dg-a-it      |
     And a custom role "Scoped Viewer" exists in "hr" of "org-a" with permissions "hr.employee.read" as "$viewer"
     And a group "Viewer desk" exists in "hr" of "org-a" as "$groupB"
-    And role "$viewer" is assigned to group "$groupB" in "hr" of "org-a" as "$grantB"
+    And role "$viewer" is assigned to group "$groupB" in "hr" of "org-a" as "$assignmentB"
     And "user-bidzina" is a member of group "$groupB" in "hr" of "org-a"
-    And the scope of assignment "$grantB" is "DirectoryGroup" "dg-a-engineering" in "org-a"
+    And the scope of assignment "$assignmentB" is "DirectoryGroup" "dg-a-engineering" in "org-a"
 
     # Read: Finance, IT and Engineering yes; anyone else no.
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grantA"
+    And access is granted through assignment "$assignmentA"
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grantA"
+    And access is granted through assignment "$assignmentA"
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-eng-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grantB"
+    And access is granted through assignment "$assignmentB"
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-platform-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
@@ -48,13 +48,13 @@ Feature: Scoped workflows across several assignments
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-eng-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
-    And the assignments considered were "$grantA"
+    And the assignments considered were "$assignmentA"
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-platform-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
 
     # Narrow Group A to Finance alone. IT falls out of both columns at once.
-    When the scope of assignment "$grantA" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
+    When the scope of assignment "$assignmentA" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
     Then the request succeeds
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is denied
@@ -72,7 +72,7 @@ Feature: Scoped workflows across several assignments
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-eng-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
-    And the assignments considered were "$grantA"
+    And the assignments considered were "$assignmentA"
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
 
@@ -81,7 +81,7 @@ Feature: Scoped workflows across several assignments
     Then the request answers HTTP 204
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-eng-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grantB"
+    And access is granted through assignment "$assignmentB"
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-eng-1" in "hr" of "org-a"
     Then access is denied
 
@@ -91,10 +91,10 @@ Feature: Scoped workflows across several assignments
     Given a custom role "Scoped Manager" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Finance desk" exists in "hr" of "org-a" as "$finance"
     And a group "IT desk" exists in "hr" of "org-a" as "$it"
-    And role "$role" is assigned to group "$finance" in "hr" of "org-a" as "$financeGrant"
-    And role "$role" is assigned to group "$it" in "hr" of "org-a" as "$itGrant"
-    And the scope of assignment "$financeGrant" is "DirectoryGroup" "dg-a-finance" in "org-a"
-    And the scope of assignment "$itGrant" is "DirectoryGroup" "dg-a-it" in "org-a"
+    And role "$role" is assigned to group "$finance" in "hr" of "org-a" as "$financeAssignment"
+    And role "$role" is assigned to group "$it" in "hr" of "org-a" as "$itAssignment"
+    And the scope of assignment "$financeAssignment" is "DirectoryGroup" "dg-a-finance" in "org-a"
+    And the scope of assignment "$itAssignment" is "DirectoryGroup" "dg-a-it" in "org-a"
     And "<user>" is a member of the groups "<membership>" in "hr" of "org-a"
     When a gateway asks whether "<user>" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is <financeVerdict>
@@ -112,17 +112,17 @@ Feature: Scoped workflows across several assignments
     Given a custom role "Scoped Manager" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Finance desk" exists in "hr" of "org-a" as "$finance"
     And a group "IT desk" exists in "hr" of "org-a" as "$it"
-    And role "$role" is assigned to group "$finance" in "hr" of "org-a" as "$financeGrant"
-    And role "$role" is assigned to group "$it" in "hr" of "org-a" as "$itGrant"
-    And the scope of assignment "$financeGrant" is "DirectoryGroup" "dg-a-finance" in "org-a"
-    And the scope of assignment "$itGrant" is "DirectoryGroup" "dg-a-it" in "org-a"
-    When the scope of assignment "$financeGrant" is set to "DirectoryGroup" "dg-a-engineering" in "org-a"
+    And role "$role" is assigned to group "$finance" in "hr" of "org-a" as "$financeAssignment"
+    And role "$role" is assigned to group "$it" in "hr" of "org-a" as "$itAssignment"
+    And the scope of assignment "$financeAssignment" is "DirectoryGroup" "dg-a-finance" in "org-a"
+    And the scope of assignment "$itAssignment" is "DirectoryGroup" "dg-a-it" in "org-a"
+    When the scope of assignment "$financeAssignment" is set to "DirectoryGroup" "dg-a-engineering" in "org-a"
     Then the request succeeds
-    When the scope of assignment "$itGrant" in "org-a" is read
+    When the scope of assignment "$itAssignment" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value   |
       | DirectoryGroup | dg-a-it |
-    When the scope of assignment "$financeGrant" in "org-a" is read
+    When the scope of assignment "$financeAssignment" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value            |
       | DirectoryGroup | dg-a-engineering |
@@ -133,22 +133,22 @@ Feature: Scoped workflows across several assignments
     Given a custom role "Unit Viewer" exists in "hr" of "org-a" with permissions "hr.employee.read" as "$viewer"
     And a custom role "Unit Editor" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$editor"
     And a group "Shared desk" exists in "hr" of "org-a" as "$group"
-    And role "$viewer" is assigned to group "$group" in "hr" of "org-a" as "$viewGrant"
-    And role "$editor" is assigned to group "$group" in "hr" of "org-a" as "$editGrant"
+    And role "$viewer" is assigned to group "$group" in "hr" of "org-a" as "$viewAssignment"
+    And role "$editor" is assigned to group "$group" in "hr" of "org-a" as "$editAssignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$viewGrant" is "DirectoryGroup" "dg-a-finance" in "org-a"
-    And the scope of assignment "$editGrant" is "DirectoryGroup" "dg-a-it" in "org-a"
+    And the scope of assignment "$viewAssignment" is "DirectoryGroup" "dg-a-finance" in "org-a"
+    And the scope of assignment "$editAssignment" is "DirectoryGroup" "dg-a-it" in "org-a"
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$viewGrant"
+    And access is granted through assignment "$viewAssignment"
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
-    And the assignments considered were "$editGrant"
+    And the assignments considered were "$editAssignment"
     When a gateway asks whether "user-bidzina" may "hr.employee.read" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
-    And the assignments considered were "$viewGrant"
+    And the assignments considered were "$viewAssignment"
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$editGrant"
+    And access is granted through assignment "$editAssignment"

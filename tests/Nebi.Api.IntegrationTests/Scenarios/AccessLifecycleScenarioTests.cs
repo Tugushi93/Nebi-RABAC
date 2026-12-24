@@ -20,7 +20,7 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
 
     public Task DisposeAsync() => _environment.DisposeAsync();
 
-    // ---- Scenario A: grant access ---------------------------------------------------------------
+    // ---- Scenario A: assignment access ---------------------------------------------------------------
 
     [Fact]
     public async Task A_granting_access_turns_a_refusal_into_an_allow()
@@ -110,7 +110,7 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     // ---- Scenario C: HR scope ----------------------------------------------------------------------
 
     [Fact]
-    public async Task C_changing_the_scope_of_a_grant_changes_the_decision()
+    public async Task C_changing_the_scope_of_an_assignment_changes_the_decision()
     {
         // 1 to 4. Nino reaches Finance. The IT employee is refused.
         Assert.True((await Update("emp-a-finance-1")).Allowed);
@@ -123,7 +123,7 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         // 5. The Access Manager moves the reach to IT.
         await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
             HttpMethod.Put,
-            "/scopes/grant-a-hr-manager",
+            "/scopes/assignment-a-hr-manager",
             NebiApiTestEnvironment.Context("hr", "org-a"),
             new { scopes = new[] { new { kind = "DirectoryGroup", value = "dg-a-it" } } })));
 
@@ -141,7 +141,7 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     {
         await AssertSucceeds(_environment.Admin.SendAsync(_environment.AdminCall(
             HttpMethod.Delete,
-            "/scopes/grant-a-hr-manager",
+            "/scopes/assignment-a-hr-manager",
             NebiApiTestEnvironment.Context("hr", "org-a"))));
 
         var refused = await Update("emp-a-finance-1");
@@ -215,10 +215,18 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, hrAccess.StatusCode);
 
         var payload = await _environment.ReadJsonAsync(hrAccess);
-        var keys = payload.GetProperty("permissionKeys").EnumerateArray().Select(key => key.GetString()!).ToArray();
+        var keys = payload.GetProperty("configuredPermissions").EnumerateArray()
+            .Select(key => key.GetString()!).ToArray();
+        var effective = payload.GetProperty("effectivePermissions").EnumerateArray()
+            .Select(key => key.GetString()!).ToArray();
 
         Assert.NotEmpty(keys);
         Assert.All(keys, key => Assert.StartsWith("hr.", key));
+
+        // Nino is active, a member, and every scope-bearing key she holds has a reach on the
+        // assignment that carries it, so the two lists agree here.
+        Assert.Equal(keys.OrderBy(key => key, StringComparer.Ordinal), effective.OrderBy(key => key, StringComparer.Ordinal));
+        Assert.Equal("allowed", payload.GetProperty("reason").GetString());
 
         var chatAccess = await _environment.Admin.SendAsync(_environment.AdminCall(
             HttpMethod.Get,
@@ -226,7 +234,8 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
             NebiApiTestEnvironment.Context("chat", "org-a")));
 
         var chatPayload = await _environment.ReadJsonAsync(chatAccess);
-        Assert.Empty(chatPayload.GetProperty("permissionKeys").EnumerateArray());
+        Assert.Empty(chatPayload.GetProperty("configuredPermissions").EnumerateArray());
+        Assert.Empty(chatPayload.GetProperty("effectivePermissions").EnumerateArray());
 
         // The same isolation on the decision side: the product is part of the question.
         var chatDecision = await _environment.DecideAsync("user-nino", "org-a", "chat", "chat.message.send");

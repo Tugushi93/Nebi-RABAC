@@ -1,29 +1,40 @@
 using Nebi.AccessManagement.Core.Domain.Ports;
-using Nebi.AccessManagement.Core.Domain.Entities;
 
 namespace Nebi.AccessManagement.Core.Application.Features.Users.GetUserAccess;
 
 /// <summary>
-/// What one user effectively holds in this product and organization.
+/// What one user has configured in this product and organization, and what of it currently works.
 /// </summary>
 /// <remarks>
 /// <para>
-/// This resolves the grants from the same published configuration a decision would read, so what
-/// an administrator sees here is what the engine will act on. It deliberately does not call the
-/// Authorization module: the control plane answering a configuration question through the data
-/// plane would make an administrative screen depend on the request path that serves product
-/// traffic.
+/// The handler owns two things and delegates the third. It decides whether the <em>caller</em>
+/// may look, through <see cref="AccessContextGuard"/>, and whether the subject exists at all.
+/// What the subject has, and what of it is currently usable, is an authorization question, and it
+/// is answered by the Authorization module through <see cref="IEffectiveAccessReader"/>.
 /// </para>
 /// <para>
-/// It is a read for humans. Scope is shown as text, and a scope-bearing key being listed says
-/// the user holds it, not that a given employee or brand is within reach.
+/// That split is the point. Which context conditions hold, in which order, and with which reason
+/// code is policy the decision engine already owns; a second implementation here would be a
+/// second engine, and the two would eventually disagree about something that matters. The engine
+/// resolves the whole response from one snapshot, so the configured list, the effective list and
+/// the assignments can never contradict one another.
+/// </para>
+/// <para>
+/// The engine is asked about the <b>subject</b>, never about the caller's right to ask. Those are
+/// different questions and the guard above has already answered the second one: an administrator
+/// inspecting somebody else's access neither needs nor inherits that person's permissions.
 /// </para>
 /// </remarks>
 internal sealed class GetUserAccessHandler
 {
     private readonly AccessContextGuard _guard;
+    private readonly IEffectiveAccessReader _effectiveAccess;
 
-    public GetUserAccessHandler(AccessContextGuard guard) => _guard = guard;
+    public GetUserAccessHandler(AccessContextGuard guard, IEffectiveAccessReader effectiveAccess)
+    {
+        _guard = guard;
+        _effectiveAccess = effectiveAccess;
+    }
 
     public OperationResult<UserAccessResponse> Handle(AccessContext context, string userId)
     {
@@ -33,55 +44,15 @@ internal sealed class GetUserAccessHandler
             return OperationResult<UserAccessResponse>.From(guard);
         }
 
-        var view = guard.Value!;
-        var user = view.FindUser(userId);
-
-        if (user is null)
+        // A user who does not exist is not a user who holds nothing. Reported as not found so an
+        // administrator learns they mistyped the identifier rather than that somebody has no
+        // access.
+        if (guard.Value!.FindUser(userId) is null)
         {
             return OperationResult<UserAccessResponse>.NotFound("User", userId);
         }
 
-        var reason = DescribeContext(view, user, context);
-        var grants = view.GetGrants(userId, context.OrganizationId, context.ProductId);
-
-        var keys = grants
-            .SelectMany(grant => grant.PermissionKeys)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(key => key, StringComparer.Ordinal)
-            .ToArray();
-
-        var grantViews = grants
-            .Select(grant => new UserGrantResponse(
-                grant.GrantId,
-                grant.GroupId,
-                grant.GroupName,
-                grant.RoleId,
-                grant.RoleName,
-                [.. grant.PermissionKeys.OrderBy(key => key, StringComparer.Ordinal)],
-                [.. grant.Scopes.Select(Describe)]))
-            .OrderBy(grant => grant.GrantId, StringComparer.Ordinal)
-            .ToArray();
-
-        return OperationResult<UserAccessResponse>.Success(new UserAccessResponse(
-            user.UserId, context.ProductId, context.OrganizationId, reason, keys, grantViews));
+        return OperationResult<UserAccessResponse>.Success(
+            _effectiveAccess.Read(userId, context.OrganizationId, context.ProductId));
     }
-
-    /// <summary>
-    /// Why the user has nothing, when they have nothing. An empty list is ambiguous on its own:
-    /// a disabled user and a user with no groups look identical without this.
-    /// </summary>
-    private static string DescribeContext(PublicContracts.AccessConfigurationView view, User user, AccessContext context)
-    {
-        if (user.Status != EntityStatus.Active)
-        {
-            return "user_disabled";
-        }
-
-        return view.IsActiveMember(user.UserId, context.OrganizationId)
-            ? "active"
-            : "organization_not_a_member";
-    }
-
-    private static string Describe(ScopeAssignment scope)
-        => ScopeKinds.RequiresValue(scope.Kind) ? scope.Kind + ":" + scope.Value : scope.Kind.ToString();
 }

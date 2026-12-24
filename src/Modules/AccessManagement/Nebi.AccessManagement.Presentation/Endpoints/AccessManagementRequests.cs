@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureGrantScope;
+using Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureAssignmentScope;
 
 namespace Nebi.AccessManagement.Presentation.Endpoints;
 
@@ -55,4 +55,4 @@ public sealed record RenameRoleBody(string Name);
 /// The complete set of scope rows. Replacing rather than appending is what makes a narrowing
 /// change take effect in one commit, and what makes <c>PUT</c> the right method for it.
 /// </param>
-public sealed record ConfigureGrantScopeBody(IReadOnlyList<ScopeRowRequest> Scopes);
+public sealed record ConfigureAssignmentScopeBody(IReadOnlyList<ScopeRowRequest> Scopes);

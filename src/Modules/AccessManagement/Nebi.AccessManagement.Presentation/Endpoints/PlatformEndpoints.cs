@@ -12,7 +12,7 @@ namespace Nebi.AccessManagement.Presentation.Endpoints;
 /// <remarks>
 /// <para>
 /// Every route here requires an active <c>PlatformAdministrator</c> row and refuses an
-/// organization administrator with 403, however complete their <c>access.*</c> grants are.
+/// organization administrator with 403, however complete their <c>access.*</c> assignments are.
 /// </para>
 /// <para>
 /// <b>These routes are REST-shaped</b> — GET to read, POST to create, PUT for updates and
@@ -165,7 +165,7 @@ internal static class PlatformEndpoints
             .WithName("PlatformRevokeOrganizationAdministrator")
             .WithSummary("Revokes Organization Administrator authority from a user.")
             .WithDescription(
-                "Removes the membership only. The administrator group, its grant and the role stay, " +
+                "Removes the membership only. The administrator group, its assignment and the role stay, " +
                 "because the organization's other administrators hold their access through them.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)

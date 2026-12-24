@@ -8,7 +8,7 @@ namespace Nebi.AccessManagement.Core.Domain.Ports;
 /// <remarks>
 /// <para>
 /// The Access Management API is itself protected by the access model it manages: an administrator
-/// is a user holding an <c>access.*</c> permission through an ordinary group, role and grant in
+/// is a user holding an <c>access.*</c> permission through an ordinary group, role and assignment in
 /// the <c>access</c> product. There is no Super Admin bypass and no "authenticated means
 /// administrator" shortcut.
 /// </para>

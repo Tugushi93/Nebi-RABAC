@@ -115,30 +115,30 @@ public static class AccessConfigurationSeed
 
         OrganizationMemberships =
         [
-            new OrganizationMembership("user-nino", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-giorgi", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-giorgi", "org-b", EntityStatus.Active),
-            new OrganizationMembership("user-mariam", "org-b", EntityStatus.Active),
-            new OrganizationMembership("user-dato", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-dato", "org-b", EntityStatus.Active),
-            new OrganizationMembership("user-tamar", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-zura", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-ilia", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-levan", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-nino-a", "user-nino", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-giorgi-a", "user-giorgi", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-giorgi-b", "user-giorgi", "org-b", EntityStatus.Active),
+            new OrganizationMembership("mem-mariam-b", "user-mariam", "org-b", EntityStatus.Active),
+            new OrganizationMembership("mem-dato-a", "user-dato", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-dato-b", "user-dato", "org-b", EntityStatus.Active),
+            new OrganizationMembership("mem-tamar-a", "user-tamar", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-zura-a", "user-zura", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-ilia-a", "user-ilia", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-levan-a", "user-levan", "org-a", EntityStatus.Active),
 
             // A membership row that exists but is switched off. Selecting this organization is
             // refused exactly like having no row at all.
-            new OrganizationMembership("user-levan", "org-b", EntityStatus.Disabled),
+            new OrganizationMembership("mem-levan-b", "user-levan", "org-b", EntityStatus.Disabled),
 
-            new OrganizationMembership("user-ana", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-keti", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-vato", "org-b", EntityStatus.Active),
-            new OrganizationMembership("user-bidzina", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-ana-a", "user-ana", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-keti-a", "user-keti", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-vato-b", "user-vato", "org-b", EntityStatus.Active),
+            new OrganizationMembership("mem-bidzina-a", "user-bidzina", "org-a", EntityStatus.Active),
 
-            new OrganizationMembership("user-rusudan", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-vano", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-nodar", "org-a", EntityStatus.Active),
-            new OrganizationMembership("user-mindia", "org-a", EntityStatus.Active)
+            new OrganizationMembership("mem-rusudan-a", "user-rusudan", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-vano-a", "user-vano", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-nodar-a", "user-nodar", "org-a", EntityStatus.Active),
+            new OrganizationMembership("mem-mindia-a", "user-mindia", "org-a", EntityStatus.Active)
         ],
 
         Permissions =
@@ -395,105 +395,105 @@ public static class AccessConfigurationSeed
             new Group("grp-b-access-managers", "Access Managers (B)", AccessProductId, "org-b")
         ],
 
-        UserGroups =
+        GroupMemberships =
         [
-            new UserGroup("user-nino", "grp-a-hr-managers"),
-            new UserGroup("user-nino", "grp-a-crm-operators"),
+            new GroupMembership("mem-nino-a", "grp-a-hr-managers"),
+            new GroupMembership("mem-nino-a", "grp-a-crm-operators"),
 
-            new UserGroup("user-giorgi", "grp-a-hr-viewers"),
+            new GroupMembership("mem-giorgi-a", "grp-a-hr-viewers"),
 
-            new UserGroup("user-mariam", "grp-b-hr-managers"),
+            new GroupMembership("mem-mariam-b", "grp-b-hr-managers"),
 
             // Two groups in the same organization and product.
-            new UserGroup("user-dato", "grp-a-crm-admins"),
-            new UserGroup("user-dato", "grp-a-crm-operators"),
-            new UserGroup("user-dato", "grp-b-crm-admins"),
+            new GroupMembership("mem-dato-a", "grp-a-crm-admins"),
+            new GroupMembership("mem-dato-a", "grp-a-crm-operators"),
+            new GroupMembership("mem-dato-b", "grp-b-crm-admins"),
 
-            new UserGroup("user-tamar", "grp-a-hr-managers-unscoped"),
+            new GroupMembership("mem-tamar-a", "grp-a-hr-managers-unscoped"),
 
-            // Zura holds the permission through one grant and a scope through another. The two
+            // Zura holds the permission through one assignment and a scope through another. The two
             // must not be combined; see the engine.
-            new UserGroup("user-zura", "grp-a-hr-managers-unscoped"),
-            new UserGroup("user-zura", "grp-a-hr-viewers"),
+            new GroupMembership("mem-zura-a", "grp-a-hr-managers-unscoped"),
+            new GroupMembership("mem-zura-a", "grp-a-hr-viewers"),
 
-            new UserGroup("user-ilia", "grp-a-hr-self-service"),
+            new GroupMembership("mem-ilia-a", "grp-a-hr-self-service"),
 
-            // Ana holds a complete, scoped HR Manager grant and is still refused, because she is
+            // Ana holds a complete, scoped HR Manager assignment and is still refused, because she is
             // disabled.
-            new UserGroup("user-ana", "grp-a-hr-dormant"),
+            new GroupMembership("mem-ana-a", "grp-a-hr-dormant"),
 
             // Chat has its own population. No HR user is in it.
-            new UserGroup("user-levan", "grp-a-chat-users"),
+            new GroupMembership("mem-levan-a", "grp-a-chat-users"),
 
-            new UserGroup("user-rusudan", "grp-a-hr-eng-unit"),
-            new UserGroup("user-vano", "grp-a-hr-eng-tree"),
-            new UserGroup("user-mindia", "grp-a-hr-leadership"),
+            new GroupMembership("mem-rusudan-a", "grp-a-hr-eng-unit"),
+            new GroupMembership("mem-vano-a", "grp-a-hr-eng-tree"),
+            new GroupMembership("mem-mindia-a", "grp-a-hr-leadership"),
 
-            new UserGroup("user-keti", "grp-a-access-managers"),
-            new UserGroup("user-vato", "grp-b-access-managers")
+            new GroupMembership("mem-keti-a", "grp-a-access-managers"),
+            new GroupMembership("mem-vato-b", "grp-b-access-managers")
         ],
 
-        GroupRoles =
+        Assignments =
         [
-            new GroupRole("grant-a-hr-manager", "grp-a-hr-managers", "role-a-hr-manager"),
+            new Assignment("assignment-a-hr-manager", "org-a", "grp-a-hr-managers", "role-a-hr-manager"),
 
             // The same group also holds a second role: one group, several roles.
-            new GroupRole("grant-a-hr-brand-reporting", "grp-a-hr-managers", "role-a-hr-brand-reporting"),
+            new Assignment("assignment-a-hr-brand-reporting", "org-a", "grp-a-hr-managers", "role-a-hr-brand-reporting"),
 
-            new GroupRole("grant-a-hr-manager-unscoped", "grp-a-hr-managers-unscoped", "role-a-hr-manager"),
-            new GroupRole("grant-a-hr-viewer", "grp-a-hr-viewers", "role-a-hr-viewer"),
-            new GroupRole("grant-a-hr-self", "grp-a-hr-self-service", "role-a-hr-viewer"),
-            new GroupRole("grant-a-hr-dormant", "grp-a-hr-dormant", "role-a-hr-manager"),
+            new Assignment("assignment-a-hr-manager-unscoped", "org-a", "grp-a-hr-managers-unscoped", "role-a-hr-manager"),
+            new Assignment("assignment-a-hr-viewer", "org-a", "grp-a-hr-viewers", "role-a-hr-viewer"),
+            new Assignment("assignment-a-hr-self", "org-a", "grp-a-hr-self-service", "role-a-hr-viewer"),
+            new Assignment("assignment-a-hr-dormant", "org-a", "grp-a-hr-dormant", "role-a-hr-manager"),
 
-            new GroupRole("grant-b-hr-manager", "grp-b-hr-managers", "role-b-hr-manager"),
-            new GroupRole("grant-b-hr-brand-reporting", "grp-b-hr-managers", "role-b-hr-brand-reporting"),
+            new Assignment("assignment-b-hr-manager", "org-b", "grp-b-hr-managers", "role-b-hr-manager"),
+            new Assignment("assignment-b-hr-brand-reporting", "org-b", "grp-b-hr-managers", "role-b-hr-brand-reporting"),
 
-            new GroupRole("grant-a-crm-admin", "grp-a-crm-admins", "role-a-crm-administrator"),
-            new GroupRole("grant-a-crm-operator", "grp-a-crm-operators", "role-a-crm-operator"),
-            new GroupRole("grant-b-crm-admin", "grp-b-crm-admins", "role-b-crm-administrator"),
+            new Assignment("assignment-a-crm-admin", "org-a", "grp-a-crm-admins", "role-a-crm-administrator"),
+            new Assignment("assignment-a-crm-operator", "org-a", "grp-a-crm-operators", "role-a-crm-operator"),
+            new Assignment("assignment-b-crm-admin", "org-b", "grp-b-crm-admins", "role-b-crm-administrator"),
 
-            new GroupRole("grant-a-hr-eng-unit", "grp-a-hr-eng-unit", "role-a-hr-manager"),
-            new GroupRole("grant-a-hr-eng-tree", "grp-a-hr-eng-tree", "role-a-hr-manager"),
-            new GroupRole("grant-a-hr-leadership", "grp-a-hr-leadership", "role-a-hr-manager"),
+            new Assignment("assignment-a-hr-eng-unit", "org-a", "grp-a-hr-eng-unit", "role-a-hr-manager"),
+            new Assignment("assignment-a-hr-eng-tree", "org-a", "grp-a-hr-eng-tree", "role-a-hr-manager"),
+            new Assignment("assignment-a-hr-leadership", "org-a", "grp-a-hr-leadership", "role-a-hr-manager"),
 
-            new GroupRole("grant-a-chat", "grp-a-chat-users", "role-a-chat-participant"),
+            new Assignment("assignment-a-chat", "org-a", "grp-a-chat-users", "role-a-chat-participant"),
 
-            new GroupRole("grant-a-access-manager", "grp-a-access-managers", "role-a-access-admin"),
-            new GroupRole("grant-b-access-manager", "grp-b-access-managers", "role-b-access-admin")
+            new Assignment("assignment-a-access-manager", "org-a", "grp-a-access-managers", "role-a-access-admin"),
+            new Assignment("assignment-b-access-manager", "org-b", "grp-b-access-managers", "role-b-access-admin")
         ],
 
-        ScopeAssignments =
+        AssignmentScopes =
         [
             // HR Managers (A) reach the Finance department, and nothing else.
-            new ScopeAssignment("scope-a-hr-manager-finance", "grant-a-hr-manager", ScopeKind.DirectoryGroup, "dg-a-finance"),
+            new AssignmentScope("scope-a-hr-manager-finance", "assignment-a-hr-manager", ScopeKind.DirectoryGroup, "dg-a-finance"),
 
-            // Brand reach, on the grant that carries the brand permission.
-            new ScopeAssignment("scope-a-hr-brand-1", "grant-a-hr-brand-reporting", ScopeKind.Brand, "brand-a-1"),
+            // Brand reach, on the assignment that carries the brand permission.
+            new AssignmentScope("scope-a-hr-brand-1", "assignment-a-hr-brand-reporting", ScopeKind.Brand, "brand-a-1"),
 
             // HR Viewers (A) reach the IT department plus one named person: several rows add up.
-            new ScopeAssignment("scope-a-hr-viewer-it", "grant-a-hr-viewer", ScopeKind.DirectoryGroup, "dg-a-it"),
-            new ScopeAssignment("scope-a-hr-viewer-person", "grant-a-hr-viewer", ScopeKind.Person, "emp-a-finance-2"),
+            new AssignmentScope("scope-a-hr-viewer-it", "assignment-a-hr-viewer", ScopeKind.DirectoryGroup, "dg-a-it"),
+            new AssignmentScope("scope-a-hr-viewer-person", "assignment-a-hr-viewer", ScopeKind.Person, "emp-a-finance-2"),
 
             // Self service reaches only the caller.
-            new ScopeAssignment("scope-a-hr-self", "grant-a-hr-self", ScopeKind.Self, null),
+            new AssignmentScope("scope-a-hr-self", "assignment-a-hr-self", ScopeKind.Self, null),
 
-            new ScopeAssignment("scope-a-hr-dormant-finance", "grant-a-hr-dormant", ScopeKind.DirectoryGroup, "dg-a-finance"),
+            new AssignmentScope("scope-a-hr-dormant-finance", "assignment-a-hr-dormant", ScopeKind.DirectoryGroup, "dg-a-finance"),
 
             // One unit. Reaches Engineering's own people and stops there.
-            new ScopeAssignment("scope-a-hr-eng-unit", "grant-a-hr-eng-unit", ScopeKind.DirectoryGroup, "dg-a-engineering"),
+            new AssignmentScope("scope-a-hr-eng-unit", "assignment-a-hr-eng-unit", ScopeKind.DirectoryGroup, "dg-a-engineering"),
 
             // The same unit including everything beneath it. Identical mechanism, different
             // prepared group: the directory put Platform's people in this one.
-            new ScopeAssignment("scope-a-hr-eng-tree", "grant-a-hr-eng-tree", ScopeKind.DirectoryGroup, "dg-a-engineering-tree"),
+            new AssignmentScope("scope-a-hr-eng-tree", "assignment-a-hr-eng-tree", ScopeKind.DirectoryGroup, "dg-a-engineering-tree"),
 
             // A group that is not a unit at all.
-            new ScopeAssignment("scope-a-hr-leadership", "grant-a-hr-leadership", ScopeKind.DirectoryGroup, "dg-a-leadership"),
+            new AssignmentScope("scope-a-hr-leadership", "assignment-a-hr-leadership", ScopeKind.DirectoryGroup, "dg-a-leadership"),
 
             // HR Managers (B) reach everyone in their own organization, and every brand of it.
-            new ScopeAssignment("scope-b-hr-manager-all", "grant-b-hr-manager", ScopeKind.EveryoneInOrganization, null),
-            new ScopeAssignment("scope-b-hr-brand-all", "grant-b-hr-brand-reporting", ScopeKind.AllBrandsOfOrganization, null)
+            new AssignmentScope("scope-b-hr-manager-all", "assignment-b-hr-manager", ScopeKind.EveryoneInOrganization, null),
+            new AssignmentScope("scope-b-hr-brand-all", "assignment-b-hr-brand-reporting", ScopeKind.AllBrandsOfOrganization, null)
 
-            // grant-a-hr-manager-unscoped deliberately has no rows: the permission is held, the
+            // assignment-a-hr-manager-unscoped deliberately has no rows: the permission is held, the
             // reach is nowhere.
         ],
 

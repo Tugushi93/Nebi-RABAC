@@ -1,5 +1,5 @@
 ﻿using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Application.Features.Assignments.AssignRoleToGroup;
+using Nebi.AccessManagement.Core.Application.Features.Assignments.CreateAssignment;
 using Nebi.AccessManagement.Core.Application.Features.Audit.GetAuditHistory;
 using Nebi.AccessManagement.Core.Application.Features.Groups.CreateGroup;
 using Nebi.AccessManagement.Core.Application.Features.Groups.ListGroups;
@@ -15,7 +15,7 @@ namespace Nebi.AccessManagement.UnitTests.UseCases;
 /// </summary>
 /// <remarks>
 /// The Access Management API is protected by the access model it manages. An administrator holds
-/// an access.* permission through an ordinary group, role and grant. These tests check that the
+/// an access.* permission through an ordinary group, role and assignment. These tests check that the
 /// surface is not open to any authenticated caller, and that an administrator cannot widen their
 /// own access.
 /// </remarks>
@@ -111,8 +111,8 @@ public class AdministrativeSecurityTests
             AccessConfigurationSeedProductIds.Access, "org-a");
 
         // grp-a-access-managers is Keti's own group.
-        var result = host.Handler<AssignRoleToGroupHandler>()
-            .Handle(context, "grp-a-access-managers", new AssignRoleToGroupRequest("role-a-access-auditor"));
+        var result = host.Handler<CreateAssignmentHandler>()
+            .Handle(context, "grp-a-access-managers", new CreateAssignmentRequest("role-a-access-auditor"));
 
         Assert.False(result.Succeeded);
         Assert.Equal(OperationErrorCodes.Forbidden, result.ErrorCode);
@@ -134,8 +134,8 @@ public class AdministrativeSecurityTests
         Assert.True(host.Handler<CreateGroupHandler>()
             .Handle(admin, new CreateGroupRequest("Auditors", "grp-a-auditors")).Succeeded);
 
-        Assert.True(host.Handler<AssignRoleToGroupHandler>()
-            .Handle(admin, "grp-a-auditors", new AssignRoleToGroupRequest("role-a-access-auditor", "grant-a-auditor"))
+        Assert.True(host.Handler<CreateAssignmentHandler>()
+            .Handle(admin, "grp-a-auditors", new CreateAssignmentRequest("role-a-access-auditor", "assignment-a-auditor"))
             .Succeeded);
 
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(admin, "grp-a-auditors", "user-nino").Succeeded);

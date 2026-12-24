@@ -42,7 +42,7 @@ Feature: Organization products
     When product "crm" is enabled for organization "org-a"
     And a gateway asks whether "user-nino" may "crm.customer.create" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-crm-operator"
+    And access is granted through assignment "assignment-a-crm-operator"
 
   Scenario: A globally disabled product is denied however the organization is configured
     # legacy is Disabled platform-wide, so no organization row can rescue it.

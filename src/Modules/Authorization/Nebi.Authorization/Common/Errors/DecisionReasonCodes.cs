@@ -27,13 +27,13 @@ public static class DecisionReasonCodes
     /// <summary>The permission key is not in the catalog, or is no longer active.</summary>
     public const string UnknownPermission = "unknown_permission";
 
-    /// <summary>No grant of the caller, in this organization and product, carries the permission.</summary>
+    /// <summary>No assignment of the caller, in this organization and product, carries the permission.</summary>
     public const string NoGrant = "no_grant";
 
     /// <summary>A scope-bearing permission was requested without a resolvable target.</summary>
     public const string TargetMissing = "target_missing";
 
-    /// <summary>The grants that carry the permission have no scope row of the required dimension.</summary>
+    /// <summary>The assignments that carry the permission have no scope row of the required dimension.</summary>
     public const string NoScopeRow = "no_scope_row";
 
     /// <summary>Scope rows exist, but none of them reaches the requested target.</summary>
@@ -44,7 +44,7 @@ public static class DecisionReasonCodes
     /// <summary>No user with this identifier exists.</summary>
     public const string UnknownUser = "unknown_user";
 
-    /// <summary>The user exists but is disabled. Holding grants does not matter.</summary>
+    /// <summary>The user exists but is disabled. Holding assignments does not matter.</summary>
     public const string UserDisabled = "user_disabled";
 
     /// <summary>No organization with this identifier exists.</summary>
@@ -70,7 +70,7 @@ public static class DecisionReasonCodes
     /// </summary>
     /// <remarks>
     /// Distinct from <see cref="ProductInactive"/> and from <see cref="NoGrant"/> on purpose. The
-    /// product is healthy and the user may well hold a complete grant in it; what is missing is
+    /// product is healthy and the user may well hold a complete assignment in it; what is missing is
     /// the organization's subscription, which only a platform administrator can restore. A
     /// gateway operator needs to tell those three apart.
     /// </remarks>

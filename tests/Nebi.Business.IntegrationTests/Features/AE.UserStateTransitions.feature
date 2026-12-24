@@ -12,13 +12,13 @@ Feature: Disabling and reactivating a user account
     Given the organization administrator of "org-a" is signed in
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read, crm.customer.update" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
 
     # 3. Allowed, through the assignment just built.
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
 
     # 4 and 5. The account goes off. Everything beneath it is irrelevant from here.
     When the account of "user-bidzina" is disabled
@@ -38,13 +38,19 @@ Feature: Disabling and reactivating a user account
     When role "$role" is read in "crm" of "org-a"
     Then the role carries permissions "crm.customer.read, crm.customer.update"
     When the effective access of "user-bidzina" in "crm" of "org-a" is read
-    Then the effective permissions are "crm.customer.read, crm.customer.update"
+    # The configuration is intact: this is what will come back when the account does.
+    Then the configured permissions are "crm.customer.read, crm.customer.update"
+    # And none of it works while the account is off.
+    And no effective permissions are held
+    And the effective access reason is "user_disabled"
+    And the reported user status is "Disabled"
+    And the reported membership status is "Active"
 
     # 7 and 8. Back on, and the access is exactly what it was.
     When the account of "user-bidzina" is reactivated
     And a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
     When a gateway asks whether "user-bidzina" may "crm.customer.update" in "crm" of "org-a"
     Then access is allowed
 
@@ -52,9 +58,9 @@ Feature: Disabling and reactivating a user account
     Given the organization administrator of "org-a" is signed in
     And a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" in "org-a" is:
+    And the scope of assignment "$assignment" in "org-a" is:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
       | Person         | emp-a-it-1   |
@@ -75,7 +81,7 @@ Feature: Disabling and reactivating a user account
 
     # The reach survives untouched.
     Given the organization administrator of "org-a" is signed in
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
@@ -84,7 +90,7 @@ Feature: Disabling and reactivating a user account
     When the account of "user-bidzina" is reactivated
     And a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is allowed
     # And still exactly as narrow as before.
@@ -96,7 +102,7 @@ Feature: Disabling and reactivating a user account
     Given the organization administrator of "org-a" is signed in
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read, crm.customer.update" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
     When a gateway asks whether "user-bidzina" may "crm.customer.update" in "crm" of "org-a"
     Then access is allowed
@@ -118,7 +124,7 @@ Feature: Disabling and reactivating a user account
     Given the organization administrator of "org-a" is signed in
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
     When the account of "user-bidzina" is disabled
     Given the organization administrator of "org-a" is signed in
@@ -134,7 +140,7 @@ Feature: Disabling and reactivating a user account
     Given the organization administrator of "org-a" is signed in
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
     And "user-tamar" is a member of group "$group" in "crm" of "org-a"
     When the account of "user-bidzina" is disabled
@@ -143,7 +149,7 @@ Feature: Disabling and reactivating a user account
     And the reason is "user_disabled"
     When a gateway asks whether "user-tamar" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
     # Seeded users of the same organization are unaffected too.
     When a gateway asks whether "user-nino" may "crm.customer.list" in "crm" of "org-a"
     Then access is allowed
@@ -164,14 +170,14 @@ Feature: Disabling and reactivating a user account
     Then the group has members "user-bidzina"
 
   Scenario: A seeded disabled account behaves the same way when it is switched back on
-    # user-ana is seeded Disabled and holds a complete, scoped HR Manager grant.
+    # user-ana is seeded Disabled and holds a complete, scoped HR Manager assignment.
     When a gateway asks whether "user-ana" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "user_disabled"
     When the account of "user-ana" is reactivated
     And a gateway asks whether "user-ana" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-hr-dormant"
+    And access is granted through assignment "assignment-a-hr-dormant"
     When a gateway asks whether "user-ana" may "hr.employee.update" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"

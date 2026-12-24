@@ -52,7 +52,7 @@ public sealed class DevelopmentUserResponse
     [JsonPropertyName("displayName")]
     public required string DisplayName { get; init; }
 
-    /// <summary>Active or Disabled. A disabled user is refused before any grant is considered.</summary>
+    /// <summary>Active or Disabled. A disabled user is refused before any assignment is considered.</summary>
     [JsonPropertyName("status")]
     public required string Status { get; init; }
 

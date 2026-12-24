@@ -63,7 +63,7 @@ Feature: The role lifecycle
   Scenario: A role still assigned cannot be deleted, and survives the attempt
     Given a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
     When role "$role" is deleted in "crm" of "org-a"
     Then the request is refused with HTTP 409
@@ -95,7 +95,7 @@ Feature: The role lifecycle
   Scenario: Permissions can be attached and removed repeatedly, and the role follows each change
     Given a custom role "Desk" exists in "crm" of "org-a" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
     When permission "crm.customer.read" is attached to role "$role" in "crm" of "org-a"
     And role "$role" is read in "crm" of "org-a"

@@ -23,7 +23,7 @@ namespace Nebi.Business.IntegrationTests.StepDefinitions;
 /// <para>
 /// Anything a scenario creates is remembered under a business label — "the role", "the group" —
 /// and, where a scenario builds several of the same kind, under an explicit label it chooses
-/// (<c>$managerGrant</c>). Explicit labels are preferred in new scenarios: relying on "the
+/// (<c>$managerAssignment</c>). Explicit labels are preferred in new scenarios: relying on "the
 /// assignment" meaning the most recently created one makes a later edit change the meaning of an
 /// earlier step with no syntactic signal.
 /// </para>
@@ -291,14 +291,14 @@ public sealed class AccessManagementSteps
     // ---- scope --------------------------------------------------------------------------------------
 
     [When("the scope of assignment {string} is set to {string} {string} in {string}")]
-    public Task WhenTheScopeIsSet(string grant, string kind, string value, string organization)
-        => ConfigureScopeAsync(grant, [Row(kind, value)], "hr", organization);
+    public Task WhenTheScopeIsSet(string assignment, string kind, string value, string organization)
+        => ConfigureScopeAsync(assignment, [Row(kind, value)], "hr", organization);
 
     [Given("the scope of assignment {string} is {string} {string} in {string}")]
-    public async Task GivenTheScopeIs(string grant, string kind, string value, string organization)
+    public async Task GivenTheScopeIs(string assignment, string kind, string value, string organization)
     {
-        await ConfigureScopeAsync(grant, [Row(kind, value)], "hr", organization);
-        EnsurePrecondition($"configuring scope {kind} '{value}' on assignment '{grant}'");
+        await ConfigureScopeAsync(assignment, [Row(kind, value)], "hr", organization);
+        EnsurePrecondition($"configuring scope {kind} '{value}' on assignment '{assignment}'");
     }
 
     /// <summary>
@@ -307,45 +307,81 @@ public sealed class AccessManagementSteps
     /// </summary>
     [When("the scope of assignment {string} is set to {string} {string} in {string} of {string}")]
     public Task WhenTheScopeIsSetInAProduct(
-        string grant, string kind, string value, string productId, string organization)
-        => ConfigureScopeAsync(grant, [Row(kind, value)], productId, organization);
+        string assignment, string kind, string value, string productId, string organization)
+        => ConfigureScopeAsync(assignment, [Row(kind, value)], productId, organization);
 
     /// <summary>
     /// Several rows at once. The API replaces the whole set, so this is how a scenario expresses
     /// a reach made of more than one row — two units, or a unit plus one named person.
     /// </summary>
     [When("the scope of assignment {string} in {string} is set to:")]
-    public Task WhenTheScopeIsSetFromATable(string grant, string organization, DataTable table)
-        => ConfigureScopeAsync(grant, RowsOf(table), "hr", organization);
+    public Task WhenTheScopeIsSetFromATable(string assignment, string organization, DataTable table)
+        => ConfigureScopeAsync(assignment, RowsOf(table), "hr", organization);
 
     [Given("the scope of assignment {string} in {string} is:")]
-    public async Task GivenTheScopeIsFromATable(string grant, string organization, DataTable table)
+    public async Task GivenTheScopeIsFromATable(string assignment, string organization, DataTable table)
     {
-        await ConfigureScopeAsync(grant, RowsOf(table), "hr", organization);
-        EnsurePrecondition($"configuring {table.Rows.Count} scope row(s) on assignment '{grant}'");
+        await ConfigureScopeAsync(assignment, RowsOf(table), "hr", organization);
+        EnsurePrecondition($"configuring {table.Rows.Count} scope row(s) on assignment '{assignment}'");
     }
 
     [When("the scope of assignment {string} in {string} is removed")]
-    public async Task WhenTheScopeIsRemoved(string grant, string organization)
+    public async Task WhenTheScopeIsRemoved(string assignment, string organization)
         => _state.LastResponse = await _state.Client.AccessAsync(
             HttpMethod.Delete,
-            $"/scopes/{_state.Resolve(grant)}",
+            $"/scopes/{_state.Resolve(assignment)}",
             _state.Token,
             NebiClient.Context("hr", _state.Resolve(organization)));
 
     [When("the scope of assignment {string} in {string} is read")]
-    public async Task WhenTheScopeIsRead(string grant, string organization)
+    public async Task WhenTheScopeIsRead(string assignment, string organization)
         => _state.LastResponse = await _state.Client.AccessAsync(
             HttpMethod.Get,
-            $"/scopes/{_state.Resolve(grant)}",
+            $"/scopes/{_state.Resolve(assignment)}",
             _state.Token,
             NebiClient.Context("hr", _state.Resolve(organization)));
 
     [When("the scope of assignment {string} in {string} of {string} is read")]
-    public async Task WhenTheScopeIsReadInAProduct(string grant, string productId, string organization)
+    public async Task WhenTheScopeIsReadInAProduct(string assignment, string productId, string organization)
         => _state.LastResponse = await _state.Client.AccessAsync(
             HttpMethod.Get,
-            $"/scopes/{_state.Resolve(grant)}",
+            $"/scopes/{_state.Resolve(assignment)}",
+            _state.Token,
+            NebiClient.Context(productId, _state.Resolve(organization)));
+
+    // ---- routes that deliberately do not exist ---------------------------------------------------
+
+    /// <summary>
+    /// Asks for a user-to-role route.
+    /// </summary>
+    /// <remarks>
+    /// The model has no such relationship, so the point of these three steps is that the request
+    /// finds no route at all. Asserting the 404 is what makes "direct assignment is unsupported"
+    /// an executable claim rather than a sentence in a document.
+    /// </remarks>
+    [When("a role is assigned directly to user {string} in {string} of {string}")]
+    public async Task WhenARoleIsAssignedDirectlyToAUser(string userId, string productId, string organization)
+        => _state.LastResponse = await _state.Client.AccessAsync(
+            HttpMethod.Put,
+            $"/users/{_state.Resolve(userId)}/roles/{_state.Resolve("the role")}",
+            _state.Token,
+            NebiClient.Context(productId, _state.Resolve(organization)));
+
+    [When("a permission is attached directly to user {string} in {string} of {string}")]
+    public async Task WhenAPermissionIsAttachedDirectlyToAUser(
+        string userId, string productId, string organization)
+        => _state.LastResponse = await _state.Client.AccessAsync(
+            HttpMethod.Put,
+            $"/users/{_state.Resolve(userId)}/permissions/crm.customer.read",
+            _state.Token,
+            NebiClient.Context(productId, _state.Resolve(organization)));
+
+    [When("a permission is attached directly to group {string} in {string} of {string}")]
+    public async Task WhenAPermissionIsAttachedDirectlyToAGroup(
+        string group, string productId, string organization)
+        => _state.LastResponse = await _state.Client.AccessAsync(
+            HttpMethod.Put,
+            $"/groups/{_state.Resolve(group)}/permissions/crm.customer.read",
             _state.Token,
             NebiClient.Context(productId, _state.Resolve(organization)));
 
@@ -502,33 +538,33 @@ public sealed class AccessManagementSteps
         string role, string group, string productId, string organization, string? label)
     {
         var roleId = _state.Resolve(role);
-        var grantId = $"grant-{_state.Nonce}-{Slug(label ?? roleId)}-{_state.NextSequence()}";
+        var assignmentId = $"assignment-{_state.Nonce}-{Slug(label ?? roleId)}-{_state.NextSequence()}";
 
         _state.LastResponse = await _state.Client.AccessAsync(
             HttpMethod.Put,
             $"/groups/{_state.Resolve(group)}/roles/{roleId}",
             _state.Token,
-            NebiClient.Context(productId, _state.Resolve(organization), $"grantId={grantId}"));
+            NebiClient.Context(productId, _state.Resolve(organization), $"assignmentId={assignmentId}"));
 
         if (!_state.LastResponse.IsSuccess)
         {
             return;
         }
 
-        _state.Remember("the assignment", grantId);
-        _state.Remember("the grant", grantId);
+        _state.Remember("the assignment", assignmentId);
+        _state.Remember("the assignment", assignmentId);
 
         if (label is not null)
         {
-            _state.Remember(label, grantId);
+            _state.Remember(label, assignmentId);
         }
     }
 
     private async Task ConfigureScopeAsync(
-        string grant, IReadOnlyList<object> rows, string productId, string organization)
+        string assignment, IReadOnlyList<object> rows, string productId, string organization)
         => _state.LastResponse = await _state.Client.AccessAsync(
             HttpMethod.Put,
-            $"/scopes/{_state.Resolve(grant)}",
+            $"/scopes/{_state.Resolve(assignment)}",
             _state.Token,
             NebiClient.Context(productId, _state.Resolve(organization)),
             new { scopes = rows });

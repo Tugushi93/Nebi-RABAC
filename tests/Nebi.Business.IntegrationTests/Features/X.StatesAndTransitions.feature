@@ -1,5 +1,5 @@
 Feature: Organization, user and membership states
-  Three switches sit above every grant: the user's account, the organization, and the membership
+  Three switches sit above every assignment: the user's account, the organization, and the membership
   that joins them. Any one of them being off denies, whatever is configured beneath.
 
   Each switch is tested in both directions, because an entitlement system that cannot restore
@@ -22,7 +22,7 @@ Feature: Organization, user and membership states
     Then the request succeeds
     When a gateway asks whether "user-nino" may "crm.customer.list" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-crm-operator"
+    And access is granted through assignment "assignment-a-crm-operator"
 
   Scenario: A Platform Administrator can still administer a disabled organization
     # Recovering a disabled organization is exactly what the platform tier is for.
@@ -46,7 +46,7 @@ Feature: Organization, user and membership states
     Then the request is refused with HTTP 409
 
   Scenario: A disabled user is refused everywhere, and allowed again when re-enabled is not possible here
-    # user-ana holds a complete, scoped HR Manager grant and is disabled in the identity system.
+    # user-ana holds a complete, scoped HR Manager assignment and is disabled in the identity system.
     # Account state is not administered through this API, so the restoration half of this pair is
     # out of scope: what is testable is that the configuration beneath her is untouched.
     When a gateway asks whether "user-ana" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
@@ -59,7 +59,10 @@ Feature: Organization, user and membership states
     Given the organization administrator of "org-a" is signed in
     When the effective access of "user-ana" in "hr" of "org-a" is read
     Then the request succeeds
-    And the effective permissions are "hr.profile.read, hr.employee.list, hr.employee.read, hr.employee.update, hr.vacation.approve, hr.report.read"
+    # Everything configured for her is still there; none of it is usable.
+    And the configured permissions are "hr.profile.read, hr.employee.list, hr.employee.read, hr.employee.update, hr.vacation.approve, hr.report.read"
+    And no effective permissions are held
+    And the effective access reason is "user_disabled"
 
   Scenario: An inactive membership is refused exactly like no membership at all
     # user-levan is active in org-a and has a switched-off membership of org-b.
@@ -79,7 +82,7 @@ Feature: Organization, user and membership states
     Then access is denied
     And the reason is "no_grant"
 
-  Scenario: An active user with no grants at all is denied for want of a grant, not for want of standing
+  Scenario: An active user with no assignments at all is denied for want of an assignment, not for want of standing
     When a gateway asks whether "user-bidzina" may "crm.customer.list" in "crm" of "org-a"
     Then access is denied
     And the reason is "no_grant"
@@ -91,7 +94,7 @@ Feature: Organization, user and membership states
     Given the Platform Administrator is signed in
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
@@ -102,7 +105,7 @@ Feature: Organization, user and membership states
     When organization "org-a" is activated
     And a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
 
   Scenario: A product disabled for the organization and an organization disabled altogether are different answers
     # Both deny. A gateway operator needs to know which switch to look at, so the reason codes

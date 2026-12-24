@@ -26,7 +26,7 @@ internal sealed class ListGroupsHandler
                 group.ProductId,
                 group.OrganizationId,
                 view.GetGroupMembers(group.GroupId),
-                [.. view.GetGrantsOfGroup(group.GroupId).Select(grant => grant.RoleId)]))
+                [.. view.GetAssignmentsOfGroup(group.GroupId).Select(assignment => assignment.RoleId)]))
             .ToArray();
 
         return OperationResult<IReadOnlyList<GroupResponse>>.Success(groups);

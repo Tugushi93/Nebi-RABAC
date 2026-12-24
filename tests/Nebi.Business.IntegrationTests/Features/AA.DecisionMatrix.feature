@@ -3,7 +3,7 @@ Feature: The authorization decision matrix
   produce.
 
   The conditions are: the user's account, the organization, the membership, the product's global
-  status, the product's activation for the organization, the permission key, the grant chain, and
+  status, the product's activation for the organization, the permission key, the assignment chain, and
   — for scope-bearing permissions — the scope rows and the target. Deny is the default; the only
   path to allow is through all of them.
 
@@ -46,11 +46,11 @@ Feature: The authorization decision matrix
       | user-nino | org-a        | hr      | hr.employee.delete    | denied  | unknown_permission         | the key is still active         |
       | user-nino | org-a        | crm     | hr.employee.list      | denied  | permission_product_mismatch | the key belongs to this product |
 
-    Examples: the grant chain
+    Examples: the assignment chain
       | user         | organization | product | permission          | verdict | reason   | condition turned off          |
       | user-bidzina | org-a        | crm     | crm.customer.list   | denied  | no_grant | membership of a carrying group |
       | user-nino    | org-a        | crm     | crm.customer.create | denied  | no_grant | a role carrying the key        |
-      | user-giorgi  | org-b        | hr      | hr.employee.list    | denied  | no_grant | any grant at all               |
+      | user-giorgi  | org-b        | hr      | hr.employee.list    | denied  | no_grant | any assignment at all          |
 
   Scenario Outline: One condition at a time, for a scope-bearing permission
     When a gateway asks whether "<user>" may "<permission>" on "<type>" "<target>" in "hr" of "<organization>"
@@ -67,7 +67,7 @@ Feature: The authorization decision matrix
       | user       | organization | permission         | type   | target          | verdict | reason               | condition turned off        |
       | user-tamar | org-a        | hr.employee.update | Person | emp-a-finance-1 | denied  | no_scope_row         | any row of this dimension   |
       | user-nino  | org-a        | hr.employee.update | Person | emp-a-it-1      | denied  | target_outside_scope | the target being in a row   |
-      | user-zura  | org-a        | hr.employee.update | Person | emp-a-it-1      | denied  | no_scope_row         | the row being on this grant |
+      | user-zura  | org-a        | hr.employee.update | Person | emp-a-it-1      | denied  | no_scope_row         | the row being on this assignment |
 
     Examples: the target
       | user      | organization | permission         | type   | target          | verdict | reason               | condition turned off     |
@@ -94,7 +94,7 @@ Feature: The authorization decision matrix
   Scenario Outline: When several conditions are off, the earlier one in the evaluation order answers
     # The order is the one the engine documents: the user, then the organization, then the
     # membership, then the product, then the organization's activation of it, then the permission,
-    # then the grants, then the scope. Nothing here asserts a precedence the engine does not
+    # then the assignments, then the scope. Nothing here asserts a precedence the engine does not
     # already define — each row simply names which of two failing conditions is reported.
     When a gateway asks whether "<user>" may "<permission>" in "<product>" of "<organization>"
     Then access is denied
@@ -121,7 +121,7 @@ Feature: The authorization decision matrix
     Then access is denied
     And the reason is "organization_disabled"
 
-  Scenario: A complete chain in a product the organization lost is reported as the activation, not the grant
+  Scenario: A complete chain in a product the organization lost is reported as the activation, not the assignment
     Given the Platform Administrator is signed in
     When product "crm" is disabled for organization "org-a"
     Then the request succeeds
@@ -129,12 +129,12 @@ Feature: The authorization decision matrix
     Then access is denied
     And the reason is "product_not_enabled_for_organization"
     # And a user who would have been denied anyway gets the same answer, because the product is
-    # resolved before any grant is looked at.
+    # resolved before any assignment is looked at.
     When a gateway asks whether "user-bidzina" may "crm.customer.list" in "crm" of "org-a"
     Then access is denied
     And the reason is "product_not_enabled_for_organization"
 
-  Scenario Outline: Every denial reports the grants it considered, and only those
+  Scenario Outline: Every denial reports the assignments it considered, and only those
     When a gateway asks whether "<user>" may "<permission>" on "Person" "<target>" in "hr" of "org-a"
     Then access is denied
     And the reason is "<reason>"
@@ -143,7 +143,7 @@ Feature: The authorization decision matrix
     Examples:
       | user         | permission         | target          | reason               | via                                     |
       | user-bidzina | hr.employee.update | emp-a-finance-1 | no_grant             |                                         |
-      | user-tamar   | hr.employee.update | emp-a-finance-1 | no_scope_row         | grant-a-hr-manager-unscoped             |
-      | user-zura    | hr.employee.update | emp-a-finance-1 | no_scope_row         | grant-a-hr-manager-unscoped             |
-      | user-nino    | hr.employee.update | emp-a-it-1      | target_outside_scope | grant-a-hr-manager                      |
-      | user-rusudan | hr.employee.update | emp-a-finance-1 | target_outside_scope | grant-a-hr-eng-unit                     |
+      | user-tamar   | hr.employee.update | emp-a-finance-1 | no_scope_row         | assignment-a-hr-manager-unscoped             |
+      | user-zura    | hr.employee.update | emp-a-finance-1 | no_scope_row         | assignment-a-hr-manager-unscoped             |
+      | user-nino    | hr.employee.update | emp-a-it-1      | target_outside_scope | assignment-a-hr-manager                      |
+      | user-rusudan | hr.employee.update | emp-a-finance-1 | target_outside_scope | assignment-a-hr-eng-unit                     |

@@ -74,7 +74,7 @@ public sealed class DecisionResponse
     [JsonPropertyName("correlationId")]
     public string? CorrelationId { get; init; }
 
-    /// <summary>The grants an Allow came through, or the grants considered for a scope denial.</summary>
+    /// <summary>The assignments an Allow came through, or the assignments considered for a scope denial.</summary>
     [JsonPropertyName("via")]
     public IReadOnlyList<string> Via { get; init; } = [];
 }

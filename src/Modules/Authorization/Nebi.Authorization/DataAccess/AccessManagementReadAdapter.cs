@@ -74,6 +74,11 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
         public bool IsActiveMember(string userId, string organizationId)
             => _view.IsActiveMember(userId, organizationId);
 
+        public AuthorizationMembership? FindMembership(string userId, string organizationId)
+            => _view.FindMembership(userId, organizationId) is { } membership
+                ? new AuthorizationMembership(membership.MembershipId, MapStatus(membership.Status))
+                : null;
+
         public AuthorizationProduct? FindProduct(string productId)
             => _view.FindProduct(productId) is { } product
                 ? new AuthorizationProduct(product.ProductId, MapStatus(product.Status))
@@ -88,8 +93,8 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
                     MapStatus(permission.Status))
                 : null;
 
-        public IReadOnlyList<AuthorizationGrant> GetGrants(string userId, string organizationId, string productId)
-            => [.. _view.GetGrants(userId, organizationId, productId).Select(MapGrant)];
+        public IReadOnlyList<AuthorizationAssignment> GetAssignments(string userId, string organizationId, string productId)
+            => [.. _view.GetAssignments(userId, organizationId, productId).Select(MapAssignment)];
 
         public AuthorizationEmployee? FindEmployee(string employeeId)
             => Map(_view.FindEmployee(employeeId));
@@ -99,6 +104,13 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
 
         public bool IsProductEnabledForOrganization(string organizationId, string productId)
             => _view.IsProductEnabledForOrganization(organizationId, productId);
+
+        public bool IsProductSubscribed(string organizationId, string productId)
+            => _view.FindOrganizationProduct(organizationId, productId) is
+                { Status: AmEntities.EntityStatus.Active };
+
+        public bool DirectoryGroupExists(string directoryGroupId)
+            => _view.FindDirectoryGroup(directoryGroupId) is not null;
 
         private static AuthorizationEmployee? Map(AmEntities.Employee? employee)
             => employee is null
@@ -110,19 +122,19 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
                 ? new AuthorizationBrand(brand.BrandId, brand.OrganizationId)
                 : null;
 
-        private static AuthorizationGrant MapGrant(GrantView grant) => new(
-            grant.GrantId,
-            grant.GroupId,
-            grant.GroupName,
-            grant.RoleId,
-            grant.RoleName,
-            grant.OrganizationId,
-            grant.ProductId,
-            grant.PermissionKeys,
-            [.. grant.Scopes.Select(MapScope)]);
+        private static AuthorizationAssignment MapAssignment(AssignmentView assignment) => new(
+            assignment.AssignmentId,
+            assignment.GroupId,
+            assignment.GroupName,
+            assignment.RoleId,
+            assignment.RoleName,
+            assignment.OrganizationId,
+            assignment.ProductId,
+            assignment.PermissionKeys,
+            [.. assignment.Scopes.Select(MapScope)]);
 
-        private static AuthorizationScopeRow MapScope(AmEntities.ScopeAssignment scope)
-            => new(scope.ScopeId, MapKind(scope.Kind), scope.Value);
+        private static AuthorizationScopeRow MapScope(AmEntities.AssignmentScope scope)
+            => new(scope.AssignmentScopeId, MapKind(scope.Kind), scope.Value);
 
         private static EntityStatus MapStatus(AmEntities.EntityStatus status) => status switch
         {

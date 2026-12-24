@@ -31,7 +31,7 @@ internal static class PermissionEndpoints
             .Produces(StatusCodes.Status403Forbidden);
 
         // A role's permission set is a relationship between a role and a catalog key, addressed by
-        // both ends. PUT is idempotent by construction, which is what a grant of a permission
+        // both ends. PUT is idempotent by construction, which is what a assignment of a permission
         // should be.
         var roles = endpoints
             .MapGroup(AccessManagementEndpoints.Prefix + "/roles")

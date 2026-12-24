@@ -6,7 +6,7 @@ namespace Nebi.Authorization.UnitTests.Engine;
 
 /// <summary>
 /// Scope evaluation. Holding a permission key is never enough on its own for a scope-bearing
-/// permission: the target has to fall inside the reach of a grant that actually carries the key.
+/// permission: the target has to fall inside the reach of a assignment that actually carries the key.
 /// </summary>
 public class ScopedRbacTests
 {
@@ -20,13 +20,13 @@ public class ScopedRbacTests
             Ask("user-nino", "org-a", "hr", "hr.employee.update", "Person", "emp-a-finance-1"));
 
         Assert.True(result.Allowed);
-        Assert.Equal(["grant-a-hr-manager"], result.Via);
+        Assert.Equal(["assignment-a-hr-manager"], result.Via);
     }
 
     [Fact]
     public void A_target_outside_the_scope_is_denied()
     {
-        // The same permission, an IT employee. Holding the key reaches no further than the grant.
+        // The same permission, an IT employee. Holding the key reaches no further than the assignment.
         var result = _engine.Decide(
             Ask("user-nino", "org-a", "hr", "hr.employee.update", "Person", "emp-a-it-1"));
 
@@ -37,7 +37,7 @@ public class ScopedRbacTests
     [Fact]
     public void A_permission_with_no_applicable_scope_is_denied()
     {
-        // Tamar holds HR Manager through a grant with no scope rows at all. The permission is
+        // Tamar holds HR Manager through a assignment with no scope rows at all. The permission is
         // hers; the reach was never configured.
         var result = _engine.Decide(
             Ask("user-tamar", "org-a", "hr", "hr.employee.update", "Person", "emp-a-finance-1"));
@@ -58,16 +58,16 @@ public class ScopedRbacTests
     }
 
     [Fact]
-    public void A_permission_from_one_grant_is_not_combined_with_a_scope_from_another()
+    public void A_permission_from_one_assignment_is_not_combined_with_a_scope_from_another()
     {
         // This is the case that distinguishes a correct engine from a plausible one.
         //
-        // Zura holds two grants in org-a / hr:
-        //   grant-a-hr-manager-unscoped  carries hr.employee.update, and has no scope rows
-        //   grant-a-hr-viewer            reaches the IT department, and does not carry update
+        // Zura holds two assignments in org-a / hr:
+        //   assignment-a-hr-manager-unscoped  carries hr.employee.update, and has no scope rows
+        //   assignment-a-hr-viewer            reaches the IT department, and does not carry update
         //
         // "Zura has update" and "Zura reaches emp-a-it-1" are both true, and together they are
-        // not a permission anyone granted him. Only grants carrying the key may contribute scope.
+        // not a permission anyone granted him. Only assignments carrying the key may contribute scope.
         var result = _engine.Decide(
             Ask("user-zura", "org-a", "hr", "hr.employee.update", "Person", "emp-a-it-1"));
 
@@ -76,15 +76,15 @@ public class ScopedRbacTests
     }
 
     [Fact]
-    public void The_same_user_is_still_allowed_where_one_grant_carries_both()
+    public void The_same_user_is_still_allowed_where_one_assignment_carries_both()
     {
-        // The counterpart to the case above: Zura's viewer grant carries hr.employee.read and
-        // reaches IT, so a read of an IT employee is allowed through that one grant.
+        // The counterpart to the case above: Zura's viewer assignment carries hr.employee.read and
+        // reaches IT, so a read of an IT employee is allowed through that one assignment.
         var result = _engine.Decide(
             Ask("user-zura", "org-a", "hr", "hr.employee.read", "Person", "emp-a-it-1"));
 
         Assert.True(result.Allowed);
-        Assert.Equal(["grant-a-hr-viewer"], result.Via);
+        Assert.Equal(["assignment-a-hr-viewer"], result.Via);
     }
 
     [Fact]
@@ -162,9 +162,9 @@ public class ScopedRbacTests
     }
 
     [Fact]
-    public void Several_rows_on_one_grant_add_up()
+    public void Several_rows_on_one_assignment_add_up()
     {
-        // Giorgi's viewer grant has a department row for IT and a person row for one named
+        // Giorgi's viewer assignment has a department row for IT and a person row for one named
         // Finance employee. Both reach; neither reaches further.
         Assert.True(_engine.Decide(
             Ask("user-giorgi", "org-a", "hr", "hr.employee.read", "Person", "emp-a-it-1")).Allowed);
@@ -209,14 +209,14 @@ public class ScopedRbacTests
             Ask("user-nino", "org-a", "hr", "hr.brand-report.read", "Brand", "brand-a-2"));
 
         Assert.True(named.Allowed);
-        Assert.Equal(["grant-a-hr-brand-reporting"], named.Via);
+        Assert.Equal(["assignment-a-hr-brand-reporting"], named.Via);
 
         Assert.False(other.Allowed);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, other.Reason);
     }
 
     [Fact]
-    public void An_all_brands_row_reaches_every_brand_of_the_grant_organization()
+    public void An_all_brands_row_reaches_every_brand_of_the_assignment_organization()
     {
         var inOrganization = _engine.Decide(
             Ask("user-mariam", "org-b", "hr", "hr.brand-report.read", "Brand", "brand-b-1"));

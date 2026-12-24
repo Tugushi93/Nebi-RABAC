@@ -39,7 +39,7 @@ public enum ScopeKind
     /// <summary>Every employee in one named Directory Group, as the directory prepared it.</summary>
     DirectoryGroup = 2,
 
-    /// <summary>Every employee of the organization the grant belongs to.</summary>
+    /// <summary>Every employee of the organization the assignment belongs to.</summary>
     EveryoneInOrganization = 3,
 
     /// <summary>The employee record of the caller.</summary>
@@ -48,7 +48,7 @@ public enum ScopeKind
     /// <summary>One named brand.</summary>
     Brand = 5,
 
-    /// <summary>Every brand of the organization the grant belongs to.</summary>
+    /// <summary>Every brand of the organization the assignment belongs to.</summary>
     AllBrandsOfOrganization = 6
 }
 
@@ -73,6 +73,16 @@ public sealed record AuthorizationUser(string UserId, EntityStatus Status);
 
 public sealed record AuthorizationOrganization(string OrganizationId, EntityStatus Status);
 
+/// <summary>
+/// One user's membership of one organization, active or not.
+/// </summary>
+/// <remarks>
+/// The engine decides with <see cref="IAccessConfigurationSnapshot.IsActiveMember"/> and never
+/// reads this. It exists so the administrative summary can say <em>disabled</em> rather than
+/// merely <em>not a member</em>, which are different facts with different remedies.
+/// </remarks>
+public sealed record AuthorizationMembership(string MembershipId, EntityStatus Status);
+
 public sealed record AuthorizationProduct(string ProductId, EntityStatus Status);
 
 public sealed record AuthorizationPermission(
@@ -81,15 +91,15 @@ public sealed record AuthorizationPermission(
     ScopeDimension TargetDimension,
     EntityStatus Status);
 
-/// <summary>One scope row of one grant.</summary>
-public sealed record AuthorizationScopeRow(string ScopeId, ScopeKind Kind, string? Value);
+/// <summary>One scope row of one assignment.</summary>
+public sealed record AuthorizationScopeRow(string AssignmentScopeId, ScopeKind Kind, string? Value);
 
 /// <summary>
 /// One group holding one role: the unit that actually grants access, with the scope rows that
 /// belong to it.
 /// </summary>
-public sealed record AuthorizationGrant(
-    string GrantId,
+public sealed record AuthorizationAssignment(
+    string AssignmentId,
     string GroupId,
     string GroupName,
     string RoleId,

@@ -80,7 +80,7 @@ public class DecisionContractTests : IAsyncLifetime
     public async Task A_user_who_is_not_a_member_of_the_organization_is_refused()
     {
         // Mariam belongs to org-b only. Membership is checked before anything else, so this is
-        // not a missing grant: it is a question that should never have been asked of org-a.
+        // not a missing assignment: it is a question that should never have been asked of org-a.
         var answer = await _environment.DecideAsync("user-mariam", "org-a", "hr", "hr.employee.list");
 
         Assert.False(answer.Allowed);

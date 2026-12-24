@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Application.Features.Assignments.AssignRoleToGroup;
-using Nebi.AccessManagement.Core.Application.Features.Assignments.RemoveRoleFromGroup;
+using Nebi.AccessManagement.Core.Application.Features.Assignments.CreateAssignment;
+using Nebi.AccessManagement.Core.Application.Features.Assignments.RemoveAssignment;
 using Nebi.AccessManagement.Core.Application.Features.Audit.GetAuditHistory;
 using Nebi.AccessManagement.Core.Application.Features.Groups.CreateGroup;
 using Nebi.AccessManagement.Core.Application.Features.Groups.DeleteGroup;
@@ -20,9 +20,9 @@ using Nebi.AccessManagement.Core.Application.Features.Roles.DeleteRole;
 using Nebi.AccessManagement.Core.Application.Features.Roles.GetRole;
 using Nebi.AccessManagement.Core.Application.Features.Roles.ListRoles;
 using Nebi.AccessManagement.Core.Application.Features.Roles.UpdateRole;
-using Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureGrantScope;
-using Nebi.AccessManagement.Core.Application.Features.Scopes.GetGrantScope;
-using Nebi.AccessManagement.Core.Application.Features.Scopes.RemoveGrantScope;
+using Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureAssignmentScope;
+using Nebi.AccessManagement.Core.Application.Features.Scopes.GetAssignmentScope;
+using Nebi.AccessManagement.Core.Application.Features.Scopes.RemoveAssignmentScope;
 using Nebi.AccessManagement.Core.Application.Features.Groups.AddGroupMember;
 using Nebi.AccessManagement.Core.Application.Features.Users.GetUserAccess;
 using Nebi.AccessManagement.Core.Application.Features.Users.ListProductUsers;
@@ -52,6 +52,8 @@ public static class AccessManagementCoreModule
         services.AddSingleton<IProductScopeIntegration, HrScopeIntegration>();
         services.AddSingleton<ProductIntegrationRegistry>();
 
+        services.AddScoped<Application.Features.Context.GetAccessManagementContext.GetAccessManagementContextHandler>();
+
         services.AddScoped<CreateGroupHandler>();
         services.AddScoped<UpdateGroupHandler>();
         services.AddScoped<DeleteGroupHandler>();
@@ -71,15 +73,15 @@ public static class AccessManagementCoreModule
         services.AddScoped<AttachPermissionToRoleHandler>();
         services.AddScoped<RemovePermissionFromRoleHandler>();
 
-        services.AddScoped<AssignRoleToGroupHandler>();
-        services.AddScoped<RemoveRoleFromGroupHandler>();
+        services.AddScoped<CreateAssignmentHandler>();
+        services.AddScoped<RemoveAssignmentHandler>();
 
         services.AddScoped<ListProductUsersHandler>();
         services.AddScoped<GetUserAccessHandler>();
 
-        services.AddScoped<ConfigureGrantScopeHandler>();
-        services.AddScoped<GetGrantScopeHandler>();
-        services.AddScoped<RemoveGrantScopeHandler>();
+        services.AddScoped<ConfigureAssignmentScopeHandler>();
+        services.AddScoped<GetAssignmentScopeHandler>();
+        services.AddScoped<RemoveAssignmentScopeHandler>();
 
         services.AddScoped<ListProductsHandler>();
         services.AddScoped<GetProductConfigurationHandler>();

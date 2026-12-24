@@ -11,7 +11,7 @@ namespace Nebi.AccessManagement.Infrastructure.Authorization;
 /// <remarks>
 /// <para>
 /// The control plane is protected by the data plane it configures. An administrator is a user
-/// holding an access.* permission through an ordinary group, role and grant in the access
+/// holding an access.* permission through an ordinary group, role and assignment in the access
 /// product, in the organization the change targets. There is no bypass and no implicit privilege
 /// for being authenticated.
 /// </para>
@@ -24,7 +24,7 @@ namespace Nebi.AccessManagement.Infrastructure.Authorization;
 /// </para>
 /// <para>
 /// <b>Delegation.</b> What is enforced is: the actor holds the permission, in the access product,
-/// in the target organization. Per-product delegation, resource ownership beyond the self-grant
+/// in the target organization. Per-product delegation, resource ownership beyond the self-assignment
 /// guard, and delegated administration boundaries are not implemented; the full model is not
 /// agreed. This is a restricted development policy and is listed as such in the README.
 /// </para>

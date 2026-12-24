@@ -61,7 +61,7 @@ Feature: Default roles
     Then the request answers HTTP 204
     When a gateway asks whether "user-dato" may "crm.customer.create" in "crm" of "org-b"
     Then access is allowed
-    And access is granted through assignment "grant-b-crm-admin"
+    And access is granted through assignment "assignment-b-crm-admin"
     When a gateway asks whether "user-dato" may "crm.customer.create" in "crm" of "org-a"
     Then access is denied
     And the reason is "no_grant"

@@ -56,7 +56,7 @@ public class OpenApiSecurityTests : IAsyncLifetime
     [InlineData("/api/access-management/groups", "get")]
     [InlineData("/api/access-management/groups", "post")]
     [InlineData("/api/access-management/groups/{groupId}/members/{userId}", "put")]
-    [InlineData("/api/access-management/scopes/{grantId}", "put")]
+    [InlineData("/api/access-management/scopes/{assignmentId}", "put")]
     [InlineData("/api/access-management/organizations", "get")]
     [InlineData("/api/platform/organizations", "get")]
     public void Every_protected_operation_names_the_bearer_scheme(string path, string method)

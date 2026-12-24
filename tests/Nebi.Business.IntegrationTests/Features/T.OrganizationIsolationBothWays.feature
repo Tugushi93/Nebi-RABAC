@@ -34,15 +34,15 @@ Feature: Organization isolation, in both directions
     And the reason is "no_grant"
     When a gateway asks whether "user-dato" may "crm.customer.update" in "crm" of "<there>"
     Then access is allowed
-    And access is granted through assignment "<thereGrant>"
+    And access is granted through assignment "<thereAssignment>"
     Given the Platform Administrator is signed in
     When role "<thereRole>" is read in "crm" of "<there>"
     Then the role carries permissions "crm.customer.list, crm.customer.read, crm.customer.create, crm.customer.update"
 
     Examples:
-      | here  | there | hereRole                 | thereRole                | thereGrant        |
-      | org-a | org-b | role-a-crm-administrator | role-b-crm-administrator | grant-b-crm-admin |
-      | org-b | org-a | role-b-crm-administrator | role-a-crm-administrator | grant-a-crm-admin |
+      | here  | there | hereRole                 | thereRole                | thereAssignment        |
+      | org-a | org-b | role-a-crm-administrator | role-b-crm-administrator | assignment-b-crm-admin |
+      | org-b | org-a | role-b-crm-administrator | role-a-crm-administrator | assignment-a-crm-admin |
 
   Scenario Outline: A Custom Role of one organization cannot be touched from the other
     # First prove the role exists where it belongs, then fail to reach it from the other side,
@@ -92,22 +92,22 @@ Feature: Organization isolation, in both directions
     Given the organization administrator of "org-a" is signed in
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$roleA"
     And a group "Desk" exists in "crm" of "org-a" as "$groupA"
-    And role "$roleA" is assigned to group "$groupA" in "crm" of "org-a" as "$grantA"
+    And role "$roleA" is assigned to group "$groupA" in "crm" of "org-a" as "$assignmentA"
     And "user-dato" is a member of group "$groupA" in "crm" of "org-a"
     When a gateway asks whether "user-dato" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "grant-a-crm-admin, grant-a-crm-operator, $grantA"
+    And the assignments considered were "assignment-a-crm-admin, assignment-a-crm-operator, $assignmentA"
     When a gateway asks whether "user-dato" may "crm.customer.read" in "crm" of "org-b"
     Then access is allowed
-    And the assignments considered were "grant-b-crm-admin"
+    And the assignments considered were "assignment-b-crm-admin"
 
   Scenario: Scope configured in one organization does not reach into the other
     Given the organization administrator of "org-a" is signed in
     And a custom role "Scoped Desk" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped Desk" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-giorgi" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" is "EveryoneInOrganization" "-" in "org-a"
+    And the scope of assignment "$assignment" is "EveryoneInOrganization" "-" in "org-a"
     When a gateway asks whether "user-giorgi" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
     # user-giorgi belongs to org-b as well, and holds nothing there.
@@ -149,10 +149,10 @@ Feature: Organization isolation, in both directions
     Given the Platform Administrator is signed in
     When the effective access of "user-dato" in "crm" of "org-a" is read
     Then the effective permissions are "crm.customer.list, crm.customer.read, crm.customer.create, crm.customer.update"
-    And the effective access reports 2 grants
+    And the effective access reports 2 assignments
     When the effective access of "user-dato" in "crm" of "org-b" is read
     Then the effective permissions are "crm.customer.list, crm.customer.read, crm.customer.create, crm.customer.update"
-    And the effective access reports 1 grant
+    And the effective access reports 1 assignment
     # Now the two diverge: org-a loses one permission and org-b keeps it.
     When permission "crm.customer.create" is removed from role "role-a-crm-administrator" in "crm" of "org-a"
     And permission "crm.customer.create" is removed from role "role-a-crm-operator" in "crm" of "org-a"

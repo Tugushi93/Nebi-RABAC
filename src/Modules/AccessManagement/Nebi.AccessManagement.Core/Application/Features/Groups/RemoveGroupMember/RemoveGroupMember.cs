@@ -35,15 +35,22 @@ internal sealed class RemoveGroupMemberHandler
             return OperationResult.NotFound("Group membership", userId);
         }
 
+        var membership = view.FindMembership(userId, group.OrganizationId);
+        if (membership is null)
+        {
+            return OperationResult.NotFound("Group membership", userId);
+        }
+
         // Revocation is immediate: the next decision reads the published configuration, in which
-        // this user no longer reaches the grants of this group.
+        // this membership no longer reaches the assignments of this group.
         return _store.Commit(context.ToCommitContext(), draft =>
         {
-            draft.UserGroups.RemoveAll(link =>
-                UpdateGroup.UpdateGroupHandler.Same(link.GroupId, groupId) && UpdateGroup.UpdateGroupHandler.Same(link.UserId, userId));
+            draft.GroupMemberships.RemoveAll(link =>
+                UpdateGroup.UpdateGroupHandler.Same(link.GroupId, groupId) &&
+                UpdateGroup.UpdateGroupHandler.Same(link.OrganizationMembershipId, membership.MembershipId));
 
             return MutationOutcome.Changed(new AuditEntry(
-                "group.member.removed", nameof(UserGroup), groupId, PreviousValue: userId));
+                "group.member.removed", nameof(GroupMembership), groupId, PreviousValue: userId));
         });
     }
 }

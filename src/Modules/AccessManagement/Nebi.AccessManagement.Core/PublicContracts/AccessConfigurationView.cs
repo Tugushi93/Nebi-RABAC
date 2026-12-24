@@ -35,12 +35,11 @@ public sealed class AccessConfigurationView
 {
     private readonly FrozenDictionary<string, User> _users;
     private readonly FrozenDictionary<string, Organization> _organizations;
-    private readonly FrozenDictionary<string, OrganizationMembership> _memberships;
     private readonly FrozenDictionary<string, Product> _products;
     private readonly FrozenDictionary<string, Permission> _permissions;
     private readonly FrozenDictionary<string, Role> _roles;
     private readonly FrozenDictionary<string, Group> _groups;
-    private readonly FrozenDictionary<string, GroupRole> _grants;
+    private readonly FrozenDictionary<string, Assignment> _assignments;
     private readonly FrozenDictionary<string, Employee> _employees;
     private readonly FrozenDictionary<string, Brand> _brands;
     private readonly FrozenDictionary<string, Department> _departments;
@@ -51,10 +50,16 @@ public sealed class AccessConfigurationView
     private readonly FrozenDictionary<string, string[]> _permissionsByTemplate;
     private readonly FrozenDictionary<string, PlatformAdministrator> _platformAdministrators;
 
-    private readonly FrozenDictionary<string, GrantView[]> _grantsByUser;
+    private readonly FrozenDictionary<string, AssignmentView[]> _assignmentsByUser;
     private readonly FrozenDictionary<string, string[]> _membersByGroup;
     private readonly FrozenDictionary<string, string[]> _permissionsByRole;
-    private readonly FrozenDictionary<string, ScopeAssignment[]> _scopesByGrant;
+    private readonly FrozenDictionary<string, AssignmentScope[]> _scopesByAssignment;
+
+    /// <summary>Organization memberships by their own identifier.</summary>
+    private readonly FrozenDictionary<string, OrganizationMembership> _membershipsById;
+
+    /// <summary>The same memberships keyed by user and organization, for the API's own vocabulary.</summary>
+    private readonly FrozenDictionary<string, OrganizationMembership> _membershipsByUserAndOrganization;
 
     public AccessConfigurationView(AccessConfigurationTables tables)
     {
@@ -69,7 +74,7 @@ public sealed class AccessConfigurationView
         _permissions = Index(tables.Permissions, permission => permission.PermissionKey);
         _roles = Index(tables.Roles, role => role.RoleId);
         _groups = Index(tables.Groups, group => group.GroupId);
-        _grants = Index(tables.GroupRoles, grant => grant.GrantId);
+        _assignments = Index(tables.Assignments, assignment => assignment.AssignmentId);
         _employees = Index(tables.Employees, employee => employee.EmployeeId);
         _brands = Index(tables.Brands, brand => brand.BrandId);
         _departments = Index(tables.Departments, department => department.DepartmentId);
@@ -80,7 +85,7 @@ public sealed class AccessConfigurationView
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
         _organizationProducts = tables.OrganizationProducts.ToFrozenDictionary(
-            link => MembershipKey(link.OrganizationId, link.ProductId),
+            link => CompositeKey(link.OrganizationId, link.ProductId),
             link => link,
             StringComparer.OrdinalIgnoreCase);
 
@@ -91,19 +96,31 @@ public sealed class AccessConfigurationView
 
         _platformAdministrators = Index(tables.PlatformAdministrators, administrator => administrator.UserId);
 
-        _memberships = tables.OrganizationMemberships.ToFrozenDictionary(
-            membership => MembershipKey(membership.UserId, membership.OrganizationId),
+        _membershipsById = Index(tables.OrganizationMemberships, membership => membership.MembershipId);
+
+        _membershipsByUserAndOrganization = tables.OrganizationMemberships.ToFrozenDictionary(
+            membership => CompositeKey(membership.UserId, membership.OrganizationId),
             membership => membership,
             StringComparer.OrdinalIgnoreCase);
 
-        _membersByGroup = GroupBy(tables.UserGroups, link => link.GroupId, link => link.UserId);
+        // Group membership is a relationship between a membership and a group, so the member list
+        // is resolved back to user identifiers once, here, rather than on every read.
+        _membersByGroup = tables.GroupMemberships
+            .Select(link => (link.GroupId, Membership: _membershipsById.GetValueOrDefault(link.OrganizationMembershipId)))
+            .Where(entry => entry.Membership is not null)
+            .GroupBy(entry => entry.GroupId, StringComparer.OrdinalIgnoreCase)
+            .ToFrozenDictionary(
+                group => group.Key,
+                group => group.Select(entry => entry.Membership!.UserId).ToArray(),
+                StringComparer.OrdinalIgnoreCase);
+
         _permissionsByRole = GroupBy(tables.RolePermissions, link => link.RoleId, link => link.PermissionKey);
 
-        _scopesByGrant = tables.ScopeAssignments
-            .GroupBy(scope => scope.GrantId, StringComparer.OrdinalIgnoreCase)
+        _scopesByAssignment = tables.AssignmentScopes
+            .GroupBy(scope => scope.AssignmentId, StringComparer.OrdinalIgnoreCase)
             .ToFrozenDictionary(group => group.Key, group => group.ToArray(), StringComparer.OrdinalIgnoreCase);
 
-        _grantsByUser = BuildGrantsByUser(tables);
+        _assignmentsByUser = BuildAssignmentsByUser(tables);
 
         AuditRecords = tables.AuditRecords;
         Organizations = tables.Organizations;
@@ -149,7 +166,7 @@ public sealed class AccessConfigurationView
 
     public Group? FindGroup(string? groupId) => Get(_groups, groupId);
 
-    public GroupRole? FindGrant(string? grantId) => Get(_grants, grantId);
+    public Assignment? FindAssignment(string? assignmentId) => Get(_assignments, assignmentId);
 
     public Employee? FindEmployee(string? employeeId) => Get(_employees, employeeId);
 
@@ -174,10 +191,31 @@ public sealed class AccessConfigurationView
 
     /// <summary>True only for a membership row that exists and is active.</summary>
     public bool IsActiveMember(string? userId, string? organizationId)
-        => userId is not null &&
-           organizationId is not null &&
-           _memberships.TryGetValue(MembershipKey(userId, organizationId), out var membership) &&
-           membership.Status == EntityStatus.Active;
+        => FindMembership(userId, organizationId) is { Status: EntityStatus.Active };
+
+    /// <summary>
+    /// The membership of one user in one organization, active or not.
+    /// </summary>
+    /// <remarks>
+    /// The API speaks in user and organization identifiers; the model stores group membership
+    /// against the membership's own identifier. This is the one place that translation happens,
+    /// so no caller has to know the membership identifier exists.
+    /// </remarks>
+    public OrganizationMembership? FindMembership(string? userId, string? organizationId)
+        => userId is not null && organizationId is not null
+            ? _membershipsByUserAndOrganization.GetValueOrDefault(CompositeKey(userId, organizationId))
+            : null;
+
+    /// <summary>The membership with this identifier, whichever user and organization it joins.</summary>
+    public OrganizationMembership? FindMembership(string? membershipId) => Get(_membershipsById, membershipId);
+
+    /// <summary>Every membership of one user, across organizations.</summary>
+    public IEnumerable<OrganizationMembership> GetMembershipsOfUser(string userId)
+        => _membershipsById.Values.Where(membership => Matches(membership.UserId, userId));
+
+    /// <summary>Every membership of one organization.</summary>
+    public IEnumerable<OrganizationMembership> GetMembershipsOfOrganization(string organizationId)
+        => _membershipsById.Values.Where(membership => Matches(membership.OrganizationId, organizationId));
 
     public IReadOnlyList<string> GetGroupMembers(string groupId)
         => _membersByGroup.TryGetValue(groupId, out var members) ? members : [];
@@ -185,8 +223,8 @@ public sealed class AccessConfigurationView
     public IReadOnlyList<string> GetRolePermissions(string roleId)
         => _permissionsByRole.TryGetValue(roleId, out var keys) ? keys : [];
 
-    public IReadOnlyList<ScopeAssignment> GetGrantScopes(string grantId)
-        => _scopesByGrant.TryGetValue(grantId, out var scopes) ? scopes : [];
+    public IReadOnlyList<AssignmentScope> GetAssignmentScopes(string assignmentId)
+        => _scopesByAssignment.TryGetValue(assignmentId, out var scopes) ? scopes : [];
 
     public IEnumerable<Group> GetGroups(string productId, string organizationId)
         => _groups.Values.Where(group =>
@@ -220,13 +258,13 @@ public sealed class AccessConfigurationView
         => organizationId is not null &&
            productId is not null &&
            FindProduct(productId) is { Status: EntityStatus.Active } &&
-           _organizationProducts.TryGetValue(MembershipKey(organizationId, productId), out var link) &&
+           _organizationProducts.TryGetValue(CompositeKey(organizationId, productId), out var link) &&
            link.Status == EntityStatus.Active;
 
     /// <summary>The organization-product row as configured, active or not.</summary>
     public OrganizationProduct? FindOrganizationProduct(string? organizationId, string? productId)
         => organizationId is not null && productId is not null
-            ? _organizationProducts.GetValueOrDefault(MembershipKey(organizationId, productId))
+            ? _organizationProducts.GetValueOrDefault(CompositeKey(organizationId, productId))
             : null;
 
     public IEnumerable<OrganizationProduct> GetOrganizationProducts(string organizationId)
@@ -258,70 +296,88 @@ public sealed class AccessConfigurationView
     public IEnumerable<Permission> GetPermissions(string productId)
         => _permissions.Values.Where(permission => Matches(permission.ProductId, productId));
 
-    public IEnumerable<GroupRole> GetGrantsOfGroup(string groupId)
-        => _grants.Values.Where(grant => Matches(grant.GroupId, groupId));
+    public IEnumerable<Assignment> GetAssignmentsOfGroup(string groupId)
+        => _assignments.Values.Where(assignment => Matches(assignment.GroupId, groupId));
 
-    public IEnumerable<GroupRole> GetGrantsOfRole(string roleId)
-        => _grants.Values.Where(grant => Matches(grant.RoleId, roleId));
+    public IEnumerable<Assignment> GetAssignmentsOfRole(string roleId)
+        => _assignments.Values.Where(assignment => Matches(assignment.RoleId, roleId));
 
     /// <summary>
-    /// Every grant the user holds in exactly this organization and product.
+    /// Every assignment the user holds in exactly this organization and product.
     /// </summary>
     /// <remarks>
-    /// The context is part of the query rather than a filter applied by the caller. A grant from
-    /// another organization or product is never returned at all, so it cannot be used by accident.
+    /// The context is part of the query rather than a filter applied by the caller. An assignment
+    /// from another organization or product is never returned at all, so it cannot be used by
+    /// accident. One dictionary hit and a filter over what this user actually holds — the walk
+    /// through membership, group and role was done once at commit time.
     /// </remarks>
-    public IReadOnlyList<GrantView> GetGrants(string? userId, string organizationId, string productId)
+    public IReadOnlyList<AssignmentView> GetAssignments(string? userId, string organizationId, string productId)
     {
-        if (userId is null || !_grantsByUser.TryGetValue(userId, out var grants))
+        if (userId is null || !_assignmentsByUser.TryGetValue(userId, out var assignments))
         {
             return [];
         }
 
-        return [.. grants.Where(grant =>
-            Matches(grant.OrganizationId, organizationId) && Matches(grant.ProductId, productId))];
+        return [.. assignments.Where(assignment =>
+            Matches(assignment.OrganizationId, organizationId) && Matches(assignment.ProductId, productId))];
     }
 
-    private FrozenDictionary<string, GrantView[]> BuildGrantsByUser(AccessConfigurationTables tables)
+    /// <summary>
+    /// Resolves every assignment each user holds, once per commit.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// This is the whole of the User → Membership → GroupMembership → Group → Assignment → Role
+    /// → Permission walk, done here so that a decision does not repeat it. A decision then costs
+    /// one dictionary hit plus a filter over the handful of assignments that user actually holds.
+    /// </para>
+    /// <para>
+    /// There is deliberately no other way in. Nothing builds an index from a user to a role or
+    /// from a user to a permission, because no such relationship exists: if a user holds nothing
+    /// through a group, they hold nothing.
+    /// </para>
+    /// </remarks>
+    private FrozenDictionary<string, AssignmentView[]> BuildAssignmentsByUser(AccessConfigurationTables tables)
     {
-        var byUser = new Dictionary<string, List<GrantView>>(StringComparer.OrdinalIgnoreCase);
+        var byUser = new Dictionary<string, List<AssignmentView>>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var groupRole in tables.GroupRoles)
+        foreach (var assignment in tables.Assignments)
         {
-            if (!_groups.TryGetValue(groupRole.GroupId, out var group) ||
-                !_roles.TryGetValue(groupRole.RoleId, out var role))
+            if (!_groups.TryGetValue(assignment.GroupId, out var group) ||
+                !_roles.TryGetValue(assignment.RoleId, out var role))
             {
                 continue;
             }
 
-            // Ownership, re-checked where the grant is actually resolved. Validation refuses to
-            // publish a grant whose group and role disagree, so this can only fire if something
-            // bypassed it — and then the grant is dropped rather than honoured. A grant is the
-            // unit that gives access; this is the last place to be sure it gives it inside one
-            // organization and one product.
+            // Ownership, re-checked where the assignment is actually resolved. Validation refuses
+            // to publish an assignment whose organization, group and role disagree, so this can
+            // only fire if something bypassed it — and then the assignment is dropped rather than
+            // honoured. An assignment is the unit that gives access; this is the last place to be
+            // sure it gives it inside one organization and one product.
             if (!Matches(group.OrganizationId, role.OrganizationId) ||
+                !Matches(group.OrganizationId, assignment.OrganizationId) ||
                 !Matches(group.ProductId, role.ProductId))
             {
                 continue;
             }
 
-            var view = new GrantView(
-                groupRole.GrantId,
-                group.GroupId,
-                group.Name,
-                role.RoleId,
-                role.Name,
-                group.OrganizationId,
-                group.ProductId,
-                _permissionsByRole.TryGetValue(role.RoleId, out var keys)
-                    ? keys.ToHashSet(StringComparer.OrdinalIgnoreCase)
-                    : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-                _scopesByGrant.TryGetValue(groupRole.GrantId, out var scopes) ? scopes : []);
-
             if (!_membersByGroup.TryGetValue(group.GroupId, out var members))
             {
                 continue;
             }
+
+            var view = new AssignmentView(
+                assignment.AssignmentId,
+                group.GroupId,
+                group.Name,
+                role.RoleId,
+                role.Name,
+                assignment.OrganizationId,
+                group.ProductId,
+                _permissionsByRole.TryGetValue(role.RoleId, out var keys)
+                    ? keys.ToHashSet(StringComparer.OrdinalIgnoreCase)
+                    : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                _scopesByAssignment.TryGetValue(assignment.AssignmentId, out var scopes) ? scopes : []);
 
             foreach (var userId in members)
             {
@@ -356,18 +412,25 @@ public sealed class AccessConfigurationView
         => left is not null && right is not null && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     // Joined with the ASCII unit separator, a character identifiers never contain, so that
-    // ("ab", "c") and ("a", "bc") cannot collide into one membership.
-    private static string MembershipKey(string userId, string organizationId)
-        => userId + '' + organizationId;
+    // ("ab", "c") and ("a", "bc") cannot collide into one key.
+    private static string CompositeKey(string left, string right)
+        => left + '' + right;
 
-    /// <summary>Same separator rule as <see cref="MembershipKey"/>, for the same reason.</summary>
+    /// <summary>Same separator rule as <see cref="CompositeKey"/>, for the same reason.</summary>
     private static string DirectoryMemberKey(string directoryGroupId, string employeeId)
         => directoryGroupId + '' + employeeId;
 }
 
-/// <summary>One grant, resolved with the permissions it carries and the scope rows that belong to it.</summary>
-public sealed record GrantView(
-    string GrantId,
+/// <summary>
+/// One assignment, resolved with the permissions it carries and the scope rows that belong to it.
+/// </summary>
+/// <remarks>
+/// Built once per commit. This is what a decision is evaluated against: one object holding both
+/// halves of the same-assignment invariant, so the engine cannot accidentally pair a permission
+/// from here with a scope row from somewhere else.
+/// </remarks>
+public sealed record AssignmentView(
+    string AssignmentId,
     string GroupId,
     string GroupName,
     string RoleId,
@@ -375,4 +438,4 @@ public sealed record GrantView(
     string OrganizationId,
     string ProductId,
     IReadOnlySet<string> PermissionKeys,
-    IReadOnlyList<ScopeAssignment> Scopes);
+    IReadOnlyList<AssignmentScope> Scopes);

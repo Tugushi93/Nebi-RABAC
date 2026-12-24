@@ -52,9 +52,9 @@ internal sealed class DeleteRoleHandler
                 "cannot be deleted. Customise its permissions instead.");
         }
 
-        // Only groups of this role's own organization can hold it — the grant validator enforces
+        // Only groups of this role's own organization can hold it — the assignment validator enforces
         // that — so naming them here cannot disclose another tenant's configuration.
-        var assignedTo = view.GetGrantsOfRole(roleId).Select(grant => grant.GroupId).ToArray();
+        var assignedTo = view.GetAssignmentsOfRole(roleId).Select(assignment => assignment.GroupId).ToArray();
         if (assignedTo.Length > 0)
         {
             return OperationResult.Conflict(

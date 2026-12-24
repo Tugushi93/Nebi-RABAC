@@ -22,11 +22,11 @@ public class DirectoryGroupScopeScenarioTests : IAsyncLifetime
     [Fact]
     public async Task A_unit_scope_allows_its_own_people_and_refuses_a_child_unit()
     {
-        // Rusudan's grant names dg-a-engineering: Engineering's own members only.
+        // Rusudan's assignment names dg-a-engineering: Engineering's own members only.
         var own = await Update("user-rusudan", "emp-a-eng-1");
 
         Assert.True(own.Allowed);
-        Assert.Equal(["grant-a-hr-eng-unit"], own.Via);
+        Assert.Equal(["assignment-a-hr-eng-unit"], own.Via);
 
         var child = await Update("user-rusudan", "emp-a-platform-1");
 
@@ -42,7 +42,7 @@ public class DirectoryGroupScopeScenarioTests : IAsyncLifetime
         var answer = await Update("user-vano", "emp-a-platform-1");
 
         Assert.True(answer.Allowed);
-        Assert.Equal(["grant-a-hr-eng-tree"], answer.Via);
+        Assert.Equal(["assignment-a-hr-eng-tree"], answer.Via);
     }
 
     [Fact]

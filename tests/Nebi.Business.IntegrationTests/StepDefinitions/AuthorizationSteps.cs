@@ -102,10 +102,10 @@ public sealed class AuthorizationSteps
     }
 
     [Then("access is granted through assignment {string}")]
-    public void ThenAccessIsGrantedThrough(string grant)
+    public void ThenAccessIsGrantedThrough(string assignment)
     {
         var decision = RequireVerdict();
-        var expected = _state.Resolve(grant);
+        var expected = _state.Resolve(assignment);
 
         Assert.True(
             decision.Via.Contains(expected, StringComparer.OrdinalIgnoreCase),
@@ -125,11 +125,11 @@ public sealed class AuthorizationSteps
     }
 
     [Then("the assignments considered were {string}")]
-    public void ThenTheAssignmentsConsideredWere(string grants)
+    public void ThenTheAssignmentsConsideredWere(string assignments)
     {
         var decision = RequireVerdict();
 
-        var expected = PlatformSteps.Split(grants)
+        var expected = PlatformSteps.Split(assignments)
             .Select(_state.Resolve)
             .OrderBy(id => id, StringComparer.Ordinal)
             .ToArray();

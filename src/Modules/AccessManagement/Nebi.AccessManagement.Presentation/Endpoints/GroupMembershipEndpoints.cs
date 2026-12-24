@@ -66,9 +66,9 @@ internal static class GroupMembershipEndpoints
             .WithName("RemoveGroupMember")
             .WithSummary("Removes a user from a group.")
             .WithDescription(
-                "Requires **access.group.manage**. Revocation is immediate for the same reason the grant " +
+                "Requires **access.group.manage**. Revocation is immediate for the same reason the assignment " +
                 "is: the next decision reads the published configuration, in which this user no longer " +
-                "reaches the grants of this group. An unexpired token does not keep the access alive.")
+                "reaches the assignments of this group. An unexpired token does not keep the access alive.")
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound);

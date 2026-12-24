@@ -13,9 +13,9 @@ Feature: The scope kind matrix
     # Even EveryoneInOrganization and AllBrandsOfOrganization — "everyone" is everyone here.
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "<permission>" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" is "<kind>" "<value>" in "org-a"
+    And the scope of assignment "$assignment" is "<kind>" "<value>" in "org-a"
     When a gateway asks whether "user-bidzina" may "<permission>" on "<dimension>" "<foreign>" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
@@ -32,9 +32,9 @@ Feature: The scope kind matrix
   Scenario Outline: A scope-bearing permission asked without a target is refused for every scope kind
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "<permission>" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" is "<kind>" "<value>" in "org-a"
+    And the scope of assignment "$assignment" is "<kind>" "<value>" in "org-a"
     When a gateway asks whether "user-bidzina" may "<permission>" in "hr" of "org-a"
     Then the decision endpoint answers HTTP 200
     And access is denied
@@ -52,9 +52,9 @@ Feature: The scope kind matrix
   Scenario Outline: A target that does not exist cannot be resolved, whatever the scope says
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "<permission>" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" is "<kind>" "<value>" in "org-a"
+    And the scope of assignment "$assignment" is "<kind>" "<value>" in "org-a"
     When a gateway asks whether "user-bidzina" may "<permission>" on "<dimension>" "<unknown>" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_missing"
@@ -73,9 +73,9 @@ Feature: The scope kind matrix
     # permission's own dimension, what arrived was not the target that was asked for.
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "<permission>" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" is "<kind>" "<value>" in "org-a"
+    And the scope of assignment "$assignment" is "<kind>" "<value>" in "org-a"
     When a gateway asks whether "user-bidzina" may "<permission>" on "<wrongDimension>" "<target>" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_missing"
@@ -91,22 +91,22 @@ Feature: The scope kind matrix
   Scenario Outline: Removing the scope denies, and restoring it allows again
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "<permission>" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "<user>" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" is "<kind>" "<value>" in "org-a"
+    And the scope of assignment "$assignment" is "<kind>" "<value>" in "org-a"
     When a gateway asks whether "<user>" may "<permission>" on "<dimension>" "<target>" in "hr" of "org-a"
     Then access is allowed
-    When the scope of assignment "$grant" in "org-a" is removed
+    When the scope of assignment "$assignment" in "org-a" is removed
     Then the request answers HTTP 204
     When a gateway asks whether "<user>" may "<permission>" on "<dimension>" "<target>" in "hr" of "org-a"
     Then access is denied
     And the reason is "no_scope_row"
-    And the assignments considered were "$grant"
-    When the scope of assignment "$grant" is set to "<kind>" "<value>" in "org-a"
+    And the assignments considered were "$assignment"
+    When the scope of assignment "$assignment" is set to "<kind>" "<value>" in "org-a"
     Then the request succeeds
     When a gateway asks whether "<user>" may "<permission>" on "<dimension>" "<target>" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
 
     Examples:
       | kind                    | value           | user         | permission           | dimension | target          |
@@ -122,13 +122,13 @@ Feature: The scope kind matrix
     # assignment neither helps nor hinders it.
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.list, hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
-    And the scope of assignment "$grant" is "Person" "emp-a-finance-1" in "org-a"
+    And the scope of assignment "$assignment" is "Person" "emp-a-finance-1" in "org-a"
     When a gateway asks whether "user-bidzina" may "hr.employee.list" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
-    When the scope of assignment "$grant" in "org-a" is removed
+    And access is granted through assignment "$assignment"
+    When the scope of assignment "$assignment" in "org-a" is removed
     And a gateway asks whether "user-bidzina" may "hr.employee.list" in "hr" of "org-a"
     Then access is allowed
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
@@ -140,41 +140,41 @@ Feature: The scope kind matrix
     # product does not support, not accepted and quietly ignored.
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "HolderGroup" "grp-a-hr-managers" in "org-a"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "HolderGroup" "grp-a-hr-managers" in "org-a"
     Then the request is refused with HTTP 400
     And the error code is "validation_failed"
     And the message mentions "HolderGroup"
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the request succeeds
     And the assignment reaches nothing
 
   Scenario: An invented scope kind is refused
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "WholeCompany" "-" in "org-a"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "WholeCompany" "-" in "org-a"
     Then the request is refused with HTTP 400
     And the error code is "validation_failed"
 
   Scenario: A scope row naming something that does not exist is refused when it is written
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "DirectoryGroup" "dg-nobody" in "org-a"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "DirectoryGroup" "dg-nobody" in "org-a"
     Then the request is refused with HTTP 409
     And the error code is "invariant_violated"
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the assignment reaches nothing
 
   Scenario: A scope row naming an entity of another organization is refused when it is written
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "DirectoryGroup" "dg-b-finance" in "org-a"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "DirectoryGroup" "dg-b-finance" in "org-a"
     Then the request is refused with HTTP 409
     And the error code is "invariant_violated"
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the assignment reaches nothing
 
   Scenario: A kind that takes no value refuses a directory group
@@ -185,12 +185,12 @@ Feature: The scope kind matrix
     # something wider than was asked for.
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "EveryoneInOrganization" "dg-a-finance" in "org-a"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "EveryoneInOrganization" "dg-a-finance" in "org-a"
     Then the request is refused with HTTP 400
     And the error code is "validation_failed"
     And the message mentions "takes no value"
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the assignment reaches nothing
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is denied
@@ -202,8 +202,8 @@ Feature: The scope kind matrix
     # answer for a caller: the request was malformed, not the configuration.
     Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "DirectoryGroup" "-" in "org-a"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "DirectoryGroup" "-" in "org-a"
     Then the request is refused with HTTP 400
     And the error code is "validation_failed"
     And the message mentions "requires a value"

@@ -1,6 +1,6 @@
 using Nebi.Authorization.Common.Errors;
-using Nebi.AccessManagement.Core.Application.Features.Assignments.AssignRoleToGroup;
-using Nebi.AccessManagement.Core.Application.Features.Assignments.RemoveRoleFromGroup;
+using Nebi.AccessManagement.Core.Application.Features.Assignments.CreateAssignment;
+using Nebi.AccessManagement.Core.Application.Features.Assignments.RemoveAssignment;
 using Nebi.AccessManagement.Core.Application.Features.Audit.GetAuditHistory;
 using Nebi.AccessManagement.Core.Application.Features.Groups.AddGroupMember;
 using Nebi.AccessManagement.Core.Application.Features.Groups.CreateGroup;
@@ -45,8 +45,8 @@ public class AccessLifecycleTests
         Assert.True(host.Handler<AttachPermissionToRoleHandler>()
             .Handle(context, "role-crm-reader", "crm.customer.read").Succeeded);
 
-        Assert.True(host.Handler<AssignRoleToGroupHandler>()
-            .Handle(context, "grp-a-crm-readers", new AssignRoleToGroupRequest("role-crm-reader", "grant-a-crm-reader"))
+        Assert.True(host.Handler<CreateAssignmentHandler>()
+            .Handle(context, "grp-a-crm-readers", new CreateAssignmentRequest("role-crm-reader", "assignment-a-crm-reader"))
             .Succeeded);
 
         Assert.True(host.Handler<AddGroupMemberHandler>()
@@ -55,7 +55,7 @@ public class AccessLifecycleTests
         var granted = Decide(host, "user-levan", "org-a", "crm", "crm.customer.read");
 
         Assert.True(granted.Allowed);
-        Assert.Equal(["grant-a-crm-reader"], granted.Via);
+        Assert.Equal(["assignment-a-crm-reader"], granted.Via);
     }
 
     [Fact]
@@ -76,20 +76,20 @@ public class AccessLifecycleTests
     }
 
     [Fact]
-    public void Removing_a_grant_revokes_every_permission_it_carried()
+    public void Removing_an_assignment_revokes_every_permission_it_carried()
     {
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("crm", "org-a");
 
         Assert.True(Decide(host, "user-dato", "org-a", "crm", "crm.customer.create").Allowed);
 
-        Assert.True(host.Handler<RemoveRoleFromGroupHandler>()
+        Assert.True(host.Handler<RemoveAssignmentHandler>()
             .Handle(context, "grp-a-crm-admins", "role-a-crm-administrator").Succeeded);
 
         Assert.False(Decide(host, "user-dato", "org-a", "crm", "crm.customer.create").Allowed);
 
         // Dato is also a CRM Operator, so what that role carries still works. Revocation removed
-        // one grant, not the user.
+        // one assignment, not the user.
         Assert.True(Decide(host, "user-dato", "org-a", "crm", "crm.customer.list").Allowed);
     }
 
@@ -106,7 +106,7 @@ public class AccessLifecycleTests
         Assert.False(Decide(host, "user-nino", "org-a", "crm", "crm.customer.list").Allowed);
 
         // Dato is also a CRM Administrator, and that role carries the same key. Access is the
-        // union of a user's grants, so removing it from one role does not revoke it for someone
+        // union of a user's assignments, so removing it from one role does not revoke it for someone
         // who has it through another. Revoking it for Dato means removing it from both.
         Assert.True(Decide(host, "user-dato", "org-a", "crm", "crm.customer.list").Allowed);
 
@@ -126,7 +126,7 @@ public class AccessLifecycleTests
 
         Assert.False(Decide(host, "user-dato", "org-a", "crm", "crm.customer.update").Allowed);
         Assert.False(host.Handler<GetGroupHandler>().Handle(context, "grp-a-crm-admins").Succeeded);
-        Assert.Null(host.Reader.GetCurrent().FindGrant("grant-a-crm-admin"));
+        Assert.Null(host.Reader.GetCurrent().FindAssignment("assignment-a-crm-admin"));
     }
 
     [Fact]
@@ -153,14 +153,14 @@ public class AccessLifecycleTests
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("crm", "org-a");
 
-        Assert.True(host.Handler<AssignRoleToGroupHandler>()
-            .Handle(context, "grp-a-crm-admins", new AssignRoleToGroupRequest("role-a-crm-sales-manager"))
+        Assert.True(host.Handler<CreateAssignmentHandler>()
+            .Handle(context, "grp-a-crm-admins", new CreateAssignmentRequest("role-a-crm-sales-manager"))
             .Succeeded);
 
         // Held, so refused.
         Assert.False(host.Handler<DeleteRoleHandler>().Handle(context, "role-a-crm-sales-manager").Succeeded);
 
-        Assert.True(host.Handler<RemoveRoleFromGroupHandler>()
+        Assert.True(host.Handler<RemoveAssignmentHandler>()
             .Handle(context, "grp-a-crm-admins", "role-a-crm-sales-manager").Succeeded);
 
         Assert.True(host.Handler<DeleteRoleHandler>().Handle(context, "role-a-crm-sales-manager").Succeeded);
@@ -175,9 +175,20 @@ public class AccessLifecycleTests
             .Handle(AccessManagementTestHost.Context("hr", "org-a"), "user-nino");
 
         Assert.True(result.Succeeded);
-        Assert.Contains("hr.employee.update", result.Value!.PermissionKeys);
-        Assert.Contains(result.Value.Grants, grant => grant.GrantId == "grant-a-hr-manager");
-        Assert.Contains(result.Value.Grants, grant => grant.Scopes.Contains("DirectoryGroup:dg-a-finance"));
+
+        // Nino is an active member of an active organization, in an enabled product, holding a
+        // scope-bearing key through an assignment that has a reach. Configured and effective
+        // therefore agree.
+        Assert.Contains("hr.employee.update", result.Value!.ConfiguredPermissions);
+        Assert.Contains("hr.employee.update", result.Value.EffectivePermissions);
+        Assert.Empty(result.Value.IneffectivePermissions);
+        Assert.Equal("allowed", result.Value.Reason);
+
+        Assert.Contains(result.Value.Assignments, assignment => assignment.AssignmentId == "assignment-a-hr-manager");
+        Assert.Contains(
+            result.Value.Assignments,
+            assignment => assignment.Scopes.Any(scope =>
+                scope.Kind == "DirectoryGroup" && scope.Value == "dg-a-finance"));
     }
 
     [Fact]

@@ -1,9 +1,9 @@
 using Nebi.Authorization.Common.Errors;
 using Nebi.AccessManagement.Core.Application.Features.Groups.AddGroupMember;
 using Nebi.AccessManagement.Core.Application.Features.Permissions.AttachPermissionToRole;
-using Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureGrantScope;
-using Nebi.AccessManagement.Core.Application.Features.Scopes.GetGrantScope;
-using Nebi.AccessManagement.Core.Application.Features.Scopes.RemoveGrantScope;
+using Nebi.AccessManagement.Core.Application.Features.Scopes.ConfigureAssignmentScope;
+using Nebi.AccessManagement.Core.Application.Features.Scopes.GetAssignmentScope;
+using Nebi.AccessManagement.Core.Application.Features.Scopes.RemoveAssignmentScope;
 using Nebi.AccessManagement.Core.Application;
 using Nebi.Authorization.Features.Decide;
 
@@ -15,7 +15,7 @@ namespace Nebi.AccessManagement.UnitTests.UseCases;
 public class ScopeAndIsolationTests
 {
     [Fact]
-    public void Changing_the_scope_of_a_grant_changes_the_next_decision()
+    public void Changing_the_scope_of_an_assignment_changes_the_next_decision()
     {
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("hr", "org-a");
@@ -26,10 +26,10 @@ public class ScopeAndIsolationTests
             DecisionReasonCodes.TargetOutsideScope,
             Decide(host, "user-nino", "hr.employee.update", "emp-a-it-1").Reason);
 
-        var result = host.Handler<ConfigureGrantScopeHandler>().Handle(
+        var result = host.Handler<ConfigureAssignmentScopeHandler>().Handle(
             context,
-            "grant-a-hr-manager",
-            new ConfigureGrantScopeRequest([new ScopeRowRequest("DirectoryGroup", "dg-a-it")]));
+            "assignment-a-hr-manager",
+            new ConfigureAssignmentScopeRequest([new ScopeRowRequest("DirectoryGroup", "dg-a-it")]));
 
         Assert.True(result.Succeeded);
 
@@ -41,12 +41,12 @@ public class ScopeAndIsolationTests
     }
 
     [Fact]
-    public void Removing_the_scope_of_a_grant_narrows_it_to_nothing()
+    public void Removing_the_scope_of_an_assignment_narrows_it_to_nothing()
     {
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("hr", "org-a");
 
-        Assert.True(host.Handler<RemoveGrantScopeHandler>().Handle(context, "grant-a-hr-manager").Succeeded);
+        Assert.True(host.Handler<RemoveAssignmentScopeHandler>().Handle(context, "assignment-a-hr-manager").Succeeded);
 
         // A scope-bearing permission with no row reaches nothing. Non-scoped permissions of the
         // same role still work, because they never consulted scope.
@@ -63,16 +63,16 @@ public class ScopeAndIsolationTests
         using var host = new AccessManagementTestHost();
         var context = AccessManagementTestHost.Context("hr", "org-a");
 
-        host.Handler<ConfigureGrantScopeHandler>().Handle(
+        host.Handler<ConfigureAssignmentScopeHandler>().Handle(
             context,
-            "grant-a-hr-manager",
-            new ConfigureGrantScopeRequest(
+            "assignment-a-hr-manager",
+            new ConfigureAssignmentScopeRequest(
             [
                 new ScopeRowRequest("DirectoryGroup", "dg-a-finance"),
                 new ScopeRowRequest("Person", "emp-a-it-1")
             ]));
 
-        var read = host.Handler<GetGrantScopeHandler>().Handle(context, "grant-a-hr-manager");
+        var read = host.Handler<GetAssignmentScopeHandler>().Handle(context, "assignment-a-hr-manager");
 
         Assert.True(read.Succeeded);
         Assert.Equal(2, read.Value!.Scopes.Count);
@@ -87,10 +87,10 @@ public class ScopeAndIsolationTests
         var context = AccessManagementTestHost.Context("hr", "org-a");
         var before = host.Reader.GetCurrent().Revision;
 
-        var result = host.Handler<ConfigureGrantScopeHandler>().Handle(
+        var result = host.Handler<ConfigureAssignmentScopeHandler>().Handle(
             context,
-            "grant-a-hr-manager",
-            new ConfigureGrantScopeRequest([new ScopeRowRequest("DirectoryGroup", "dg-b-finance")]));
+            "assignment-a-hr-manager",
+            new ConfigureAssignmentScopeRequest([new ScopeRowRequest("DirectoryGroup", "dg-b-finance")]));
 
         Assert.False(result.Succeeded);
         Assert.Equal(before, host.Reader.GetCurrent().Revision);
@@ -102,10 +102,10 @@ public class ScopeAndIsolationTests
     {
         using var host = new AccessManagementTestHost();
 
-        var result = host.Handler<ConfigureGrantScopeHandler>().Handle(
+        var result = host.Handler<ConfigureAssignmentScopeHandler>().Handle(
             AccessManagementTestHost.Context("crm", "org-a"),
-            "grant-a-crm-admin",
-            new ConfigureGrantScopeRequest([new ScopeRowRequest("EveryoneInOrganization")]));
+            "assignment-a-crm-admin",
+            new ConfigureAssignmentScopeRequest([new ScopeRowRequest("EveryoneInOrganization")]));
 
         Assert.False(result.Succeeded);
         Assert.Equal(OperationErrorCodes.ValidationFailed, result.ErrorCode);
@@ -116,10 +116,10 @@ public class ScopeAndIsolationTests
     {
         using var host = new AccessManagementTestHost();
 
-        var result = host.Handler<ConfigureGrantScopeHandler>().Handle(
+        var result = host.Handler<ConfigureAssignmentScopeHandler>().Handle(
             AccessManagementTestHost.Context("hr", "org-a"),
-            "grant-a-hr-manager",
-            new ConfigureGrantScopeRequest([new ScopeRowRequest("ManagerChain", "two_levels_up")]));
+            "assignment-a-hr-manager",
+            new ConfigureAssignmentScopeRequest([new ScopeRowRequest("ManagerChain", "two_levels_up")]));
 
         Assert.False(result.Succeeded);
         Assert.Contains("not supported", result.Message);
@@ -130,10 +130,10 @@ public class ScopeAndIsolationTests
     {
         using var host = new AccessManagementTestHost();
 
-        var result = host.Handler<ConfigureGrantScopeHandler>().Handle(
+        var result = host.Handler<ConfigureAssignmentScopeHandler>().Handle(
             AccessManagementTestHost.Context("hr", "org-a"),
-            "grant-a-hr-manager",
-            new ConfigureGrantScopeRequest([new ScopeRowRequest("DirectoryGroup", "dg-b-finance")]));
+            "assignment-a-hr-manager",
+            new ConfigureAssignmentScopeRequest([new ScopeRowRequest("DirectoryGroup", "dg-b-finance")]));
 
         Assert.False(result.Succeeded);
     }
@@ -161,11 +161,11 @@ public class ScopeAndIsolationTests
     {
         using var host = new AccessManagementTestHost();
 
-        var result = host.Handler<Core.Application.Features.Assignments.AssignRoleToGroup.AssignRoleToGroupHandler>()
+        var result = host.Handler<Core.Application.Features.Assignments.CreateAssignment.CreateAssignmentHandler>()
             .Handle(
                 AccessManagementTestHost.Context("crm", "org-a"),
                 "grp-a-crm-operators",
-                new Core.Application.Features.Assignments.AssignRoleToGroup.AssignRoleToGroupRequest("role-a-hr-manager"));
+                new Core.Application.Features.Assignments.CreateAssignment.CreateAssignmentRequest("role-a-hr-manager"));
 
         Assert.False(result.Succeeded);
         Assert.Equal(OperationErrorCodes.NotFound, result.ErrorCode);
@@ -193,7 +193,8 @@ public class ScopeAndIsolationTests
         var hrAccess = host.Handler<Core.Application.Features.Users.GetUserAccess.GetUserAccessHandler>()
             .Handle(AccessManagementTestHost.Context("hr", "org-a"), "user-nino");
 
-        Assert.All(hrAccess.Value!.PermissionKeys, key => Assert.StartsWith("hr.", key));
+        Assert.All(hrAccess.Value!.ConfiguredPermissions, key => Assert.StartsWith("hr.", key));
+        Assert.All(hrAccess.Value.EffectivePermissions, key => Assert.StartsWith("hr.", key));
     }
 
     // ---- organization isolation ------------------------------------------------------------------

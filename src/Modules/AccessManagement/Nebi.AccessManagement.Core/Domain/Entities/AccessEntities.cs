@@ -57,7 +57,7 @@ public enum ScopeKind
     /// </remarks>
     DirectoryGroup = 2,
 
-    /// <summary>Every employee of the organization the grant belongs to.</summary>
+    /// <summary>Every employee of the organization the assignment belongs to.</summary>
     EveryoneInOrganization = 3,
 
     /// <summary>The employee record of the caller.</summary>
@@ -66,7 +66,7 @@ public enum ScopeKind
     /// <summary>One named brand.</summary>
     Brand = 5,
 
-    /// <summary>Every brand of the organization the grant belongs to.</summary>
+    /// <summary>Every brand of the organization the assignment belongs to.</summary>
     AllBrandsOfOrganization = 6
 }
 
@@ -119,8 +119,26 @@ public sealed record User(string UserId, string DisplayName, EntityStatus Status
 
 public sealed record Organization(string OrganizationId, string Name, EntityStatus Status);
 
-/// <summary>Proof that a user belongs to an organization.</summary>
-public sealed record OrganizationMembership(string UserId, string OrganizationId, EntityStatus Status);
+/// <summary>
+/// Proof that a user belongs to an organization.
+/// </summary>
+/// <remarks>
+/// <para>
+/// It carries its own identifier because group membership hangs off it. A user is not put into a
+/// group as a bare user; they are put in as a member of the organization that owns the group,
+/// which is what makes "the group and the member belong to the same organization" a structural
+/// fact rather than a rule somebody has to remember to check.
+/// </para>
+/// <para>
+/// The lifecycle is independent: disabling a membership in one organization leaves every other
+/// membership of the same user untouched.
+/// </para>
+/// </remarks>
+public sealed record OrganizationMembership(
+    string MembershipId,
+    string UserId,
+    string OrganizationId,
+    EntityStatus Status);
 
 /// <summary>
 /// A group of users, scoped to one product and one organization.
@@ -132,7 +150,22 @@ public sealed record OrganizationMembership(string UserId, string OrganizationId
 /// </remarks>
 public sealed record Group(string GroupId, string Name, string ProductId, string OrganizationId);
 
-public sealed record UserGroup(string UserId, string GroupId);
+/// <summary>
+/// One organization membership placed in one group.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The reference is to the <see cref="OrganizationMembership"/>, not to the user. A group belongs
+/// to one organization, and so does a membership, so the two cannot be joined across the
+/// boundary: a cross-organization placement is unrepresentable rather than merely refused.
+/// </para>
+/// <para>
+/// This is the only route by which a user comes to hold anything. There is no user-to-role and no
+/// user-to-permission relationship anywhere in this model; an administrator who wants to give one
+/// person one permission creates a group of one.
+/// </para>
+/// </remarks>
+public sealed record GroupMembership(string OrganizationMembershipId, string GroupId);
 
 // ---- what --------------------------------------------------------------------------------------
 
@@ -224,19 +257,41 @@ public sealed record PlatformAdministrator(string UserId, EntityStatus Status);
 
 public sealed record RolePermission(string RoleId, string PermissionKey);
 
-// ---- the grant ------------------------------------------------------------------------------------
+// ---- the assignment -------------------------------------------------------------------------------
 
 /// <summary>
-/// One group holding one role: the unit that actually grants access.
+/// One group holding one role: the central authorization entity.
 /// </summary>
 /// <remarks>
-/// It carries its own identifier because scope rows hang off it. Scope is a property of a
-/// specific grant, not of a role and not of a user.
+/// <para>
+/// An assignment is the unit that actually grants access, and the unit a decision is made
+/// against. It names a group and a role and nothing else: no user, no membership, no permission
+/// key and no product. The product is derived from the group and the role, which validation
+/// requires to agree.
+/// </para>
+/// <para>
+/// <paramref name="OrganizationId"/> is carried explicitly as the assignment's own boundary, and
+/// must equal both the group's and the role's. Three fields that must agree is more than the
+/// minimum needed to store the fact; it is the point. The assignment is what scope rows hang off
+/// and what <c>via</c> reports, so it states its own tenant rather than inheriting one.
+/// </para>
+/// <para>
+/// Scope rows reference the assignment, so the same role handed to two groups can reach two
+/// different sets of people.
+/// </para>
 /// </remarks>
-public sealed record GroupRole(string GrantId, string GroupId, string RoleId);
+public sealed record Assignment(
+    string AssignmentId,
+    string OrganizationId,
+    string GroupId,
+    string RoleId);
 
-/// <summary>One scope row of one grant.</summary>
-public sealed record ScopeAssignment(string ScopeId, string GrantId, ScopeKind Kind, string? Value);
+/// <summary>One scope row of one assignment. HR only.</summary>
+public sealed record AssignmentScope(
+    string AssignmentScopeId,
+    string AssignmentId,
+    ScopeKind Kind,
+    string? Value);
 
 // ---- what scope is evaluated against -------------------------------------------------------------
 

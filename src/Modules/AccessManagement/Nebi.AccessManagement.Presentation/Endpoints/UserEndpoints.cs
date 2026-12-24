@@ -30,7 +30,7 @@ internal static class UserEndpoints
                 => EndpointSupport.ToResult(
                     handler.Handle(EndpointSupport.Context(http, productId, organizationId), userId)))
             .WithName("GetUserAccess")
-            .WithSummary("Shows what one user effectively holds here, and through which grants.")
+            .WithSummary("Shows what one user effectively holds here, and through which assignments.")
             .WithDescription(
                 "A read for humans. A scope-bearing key listed here means the key is held, not that any " +
                 "particular employee or brand is within reach; only a decision answers that, per target.")

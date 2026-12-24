@@ -63,6 +63,10 @@ Feature: Custom roles
     Given a custom role "Sales Lead" exists in "crm" of "org-a"
     When permission "crm.customer.teleport" is attached to role "the role" in "crm" of "org-a"
     Then the request is refused with HTTP 404
+    When role "the role" is read in "crm" of "org-a"
+    Then the role carries no permissions
+    When the permission catalog of "crm" in "org-a" is listed
+    Then the permission catalog does not contain "crm.customer.teleport"
 
   Scenario: A role of another organization cannot be read
     When role "role-b-crm-administrator" is read in "crm" of "org-a"
@@ -72,6 +76,10 @@ Feature: Custom roles
   Scenario: A role of another organization cannot be modified
     When permission "crm.customer.list" is attached to role "role-b-crm-administrator" in "crm" of "org-a"
     Then the request is refused with HTTP 404
+    # And the refusal changed nothing: read from its own organization, the role is as it was.
+    Given the organization administrator of "org-b" is signed in
+    When role "role-b-crm-administrator" is read in "crm" of "org-b"
+    Then the role carries permissions "crm.customer.list, crm.customer.read, crm.customer.create, crm.customer.update"
 
   Scenario: A role of another organization is not even listed
     When the roles of "crm" in "org-a" are listed

@@ -16,7 +16,7 @@ namespace Nebi.AccessManagement.Core.Application.Features.Platform;
 /// from granting themselves the administrative permission they are missing.
 /// </para>
 /// <para>
-/// <b>Identity boundary.</b> This does not create users and does not grant organization
+/// <b>Identity boundary.</b> This does not create users and does not assignment organization
 /// membership. Both are owned by the identity and HR systems and arrive in the access
 /// configuration; an appointment therefore requires an existing user with an existing active
 /// membership, and says so plainly when one is missing rather than quietly creating it.
@@ -118,7 +118,7 @@ internal sealed class OrganizationAdministratorHandler
                         $"'{AdministrativePermissions.AccessProductId}' product for it first."));
                 }
 
-                // The administrator group, its grant and the membership are created on demand and
+                // The administrator group, its assignment and the membership are created on demand and
                 // only once, so appointing the second administrator reuses the first one's group.
                 if (!draft.Groups.Any(group => Same(group.GroupId, groupId)))
                 {
@@ -129,21 +129,33 @@ internal sealed class OrganizationAdministratorHandler
                         organizationId));
                 }
 
-                if (!draft.GroupRoles.Any(grant => Same(grant.GroupId, groupId) && Same(grant.RoleId, role.RoleId)))
+                if (!draft.Assignments.Any(assignment => Same(assignment.GroupId, groupId) && Same(assignment.RoleId, role.RoleId)))
                 {
-                    draft.GroupRoles.Add(new GroupRole("grant-" + groupId, groupId, role.RoleId));
+                    draft.Assignments.Add(new Assignment("assignment-" + groupId, organizationId, groupId, role.RoleId));
                 }
 
-                if (draft.UserGroups.Any(link => Same(link.UserId, userId) && Same(link.GroupId, groupId)))
+                // The membership of this organization is what goes in the group. It was proved to
+                // exist above — appointing somebody who does not belong here is refused there.
+                var membership = draft.OrganizationMemberships.FirstOrDefault(candidate =>
+                    Same(candidate.UserId, userId) && Same(candidate.OrganizationId, organizationId));
+
+                if (membership is null)
+                {
+                    return MutationOutcome.Rejected(OperationResult.Invalid(
+                        $"User {userId} has no membership of organization {organizationId}."));
+                }
+
+                if (draft.GroupMemberships.Any(link =>
+                        Same(link.OrganizationMembershipId, membership.MembershipId) && Same(link.GroupId, groupId)))
                 {
                     return MutationOutcome.Rejected(OperationResult.Conflict(
                         $"User {userId} is already an administrator of organization {organizationId}."));
                 }
 
-                draft.UserGroups.Add(new UserGroup(userId, groupId));
+                draft.GroupMemberships.Add(new GroupMembership(membership.MembershipId, groupId));
 
                 return MutationOutcome.Changed(new AuditEntry(
-                    "organization.administrator.assigned", nameof(UserGroup), groupId, NewValue: userId));
+                    "organization.administrator.assigned", nameof(GroupMembership), groupId, NewValue: userId));
             });
     }
 
@@ -171,16 +183,23 @@ internal sealed class OrganizationAdministratorHandler
             PlatformGuard.Context(actorId, organizationId, AdministrativePermissions.AccessProductId, correlationId),
             draft =>
             {
-                // Only the membership goes. The group, its grant and the role stay, because the
-                // other administrators of this organization hold their access through them.
-                var removed = draft.UserGroups.RemoveAll(link =>
-                    Same(link.UserId, userId) && IsAdministratorGroup(draft, link.GroupId, organizationId));
+                // Only the group membership goes. The organization membership, the group, its
+                // assignment and the role all stay: the user still belongs to the organization,
+                // and the other administrators hold their access through the same group.
+                var membershipIds = draft.OrganizationMemberships
+                    .Where(candidate => Same(candidate.UserId, userId) && Same(candidate.OrganizationId, organizationId))
+                    .Select(candidate => candidate.MembershipId)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                var removed = draft.GroupMemberships.RemoveAll(link =>
+                    membershipIds.Contains(link.OrganizationMembershipId) &&
+                    IsAdministratorGroup(draft, link.GroupId, organizationId));
 
                 return removed == 0
                     ? MutationOutcome.Rejected(OperationResult.NotFound("Organization administrator", userId))
                     : MutationOutcome.Changed(new AuditEntry(
                         "organization.administrator.revoked",
-                        nameof(UserGroup),
+                        nameof(GroupMembership),
                         AdministratorGroupId(organizationId),
                         PreviousValue: userId));
             });
@@ -209,9 +228,9 @@ internal sealed class OrganizationAdministratorHandler
 
         return
         [
-            .. view.Tables.GroupRoles
-                .Where(grant => roleIds.Contains(grant.RoleId))
-                .SelectMany(grant => view.GetGroupMembers(grant.GroupId))
+            .. view.Tables.Assignments
+                .Where(assignment => roleIds.Contains(assignment.RoleId))
+                .SelectMany(assignment => view.GetGroupMembers(assignment.GroupId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(userId => userId, StringComparer.Ordinal)
         ];
@@ -235,8 +254,8 @@ internal sealed class OrganizationAdministratorHandler
             .Select(role => role.RoleId)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        return draft.GroupRoles.Any(grant =>
-            Same(grant.GroupId, groupId) && administratorRoleIds.Contains(grant.RoleId));
+        return draft.Assignments.Any(assignment =>
+            Same(assignment.GroupId, groupId) && administratorRoleIds.Contains(assignment.RoleId));
     }
 
     private static bool Same(string? left, string? right)

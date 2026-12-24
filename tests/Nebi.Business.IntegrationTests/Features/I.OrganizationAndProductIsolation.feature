@@ -18,7 +18,7 @@ Feature: Organization and product isolation
     # all in org-b, so the membership on its own carries nothing across.
     When a gateway asks whether "user-giorgi" may "hr.employee.read" on "Person" "emp-a-it-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-hr-viewer"
+    And access is granted through assignment "assignment-a-hr-viewer"
     When a gateway asks whether "user-giorgi" may "hr.employee.read" on "Person" "emp-b-finance-1" in "hr" of "org-b"
     Then access is denied
     And the reason is "no_grant"
@@ -35,10 +35,10 @@ Feature: Organization and product isolation
     And the reason is "no_grant"
     When a gateway asks whether "user-dato" may "crm.customer.update" in "crm" of "org-b"
     Then access is allowed
-    And access is granted through assignment "grant-b-crm-admin"
+    And access is granted through assignment "assignment-b-crm-admin"
 
   Scenario: A target in another organization is out of reach however wide the scope
-    # grant-b-hr-manager is scoped EveryoneInOrganization. "Everyone" is everyone in org-b.
+    # assignment-b-hr-manager is scoped EveryoneInOrganization. "Everyone" is everyone in org-b.
     When a gateway asks whether "user-mariam" may "hr.employee.update" on "Person" "emp-b-finance-1" in "hr" of "org-b"
     Then access is allowed
     When a gateway asks whether "user-mariam" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-b"
@@ -72,7 +72,7 @@ Feature: Organization and product isolation
     Then the request is refused with HTTP 400
     And the message mentions "no active membership of organization org-a"
 
-  Scenario: A disabled user is refused before their grants are even considered
+  Scenario: A disabled user is refused before their assignments are even considered
     # user-ana is in grp-a-hr-dormant, which carries HR Manager scoped to Finance. A complete
     # chain, and still refused — the account state is checked first.
     When a gateway asks whether "user-ana" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"

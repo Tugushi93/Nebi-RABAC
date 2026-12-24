@@ -36,18 +36,28 @@ public interface IAccessConfigurationSnapshot
     /// <summary>True only for a membership row that exists and is active.</summary>
     bool IsActiveMember(string userId, string organizationId);
 
+    /// <summary>
+    /// The membership row, active or not; null when the user has none here.
+    /// </summary>
+    /// <remarks>
+    /// Reporting only. A decision asks <see cref="IsActiveMember"/>, which is the question it
+    /// actually has; this distinguishes "membership switched off" from "never a member" for an
+    /// administrator reading a summary.
+    /// </remarks>
+    AuthorizationMembership? FindMembership(string userId, string organizationId);
+
     AuthorizationProduct? FindProduct(string productId);
 
     AuthorizationPermission? FindPermission(string permissionKey);
 
     /// <summary>
-    /// Every grant the user holds in exactly this organization and product.
+    /// Every assignment the user holds in exactly this organization and product.
     /// </summary>
     /// <remarks>
-    /// The context is part of the query rather than a filter applied afterwards. A grant from
+    /// The context is part of the query rather than a filter applied afterwards. A assignment from
     /// another organization or product is never returned, so it cannot be used by accident.
     /// </remarks>
-    IReadOnlyList<AuthorizationGrant> GetGrants(string userId, string organizationId, string productId);
+    IReadOnlyList<AuthorizationAssignment> GetAssignments(string userId, string organizationId, string productId);
 
     AuthorizationEmployee? FindEmployee(string employeeId);
 
@@ -72,4 +82,23 @@ public interface IAccessConfigurationSnapshot
     /// given must still be refused.
     /// </remarks>
     bool IsProductEnabledForOrganization(string organizationId, string productId);
+
+    /// <summary>
+    /// True when the organization's subscription row for this product exists and is active,
+    /// <b>regardless of the product's own global status</b>.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="IsProductEnabledForOrganization"/> deliberately conflates the two halves,
+    /// because a decision needs them conflated: either one being off is a refusal. An
+    /// administrator needs them apart, so that a globally retired product and a subscription
+    /// that was never granted are not reported as the same thing.
+    /// </remarks>
+    bool IsProductSubscribed(string organizationId, string productId);
+
+    /// <summary>True when a Directory Group with this identifier exists.</summary>
+    /// <remarks>
+    /// Used to tell a scope row that names a real group from one that names nothing. A row
+    /// pointing at nothing puts no target in reach and must never read as unrestricted access.
+    /// </remarks>
+    bool DirectoryGroupExists(string directoryGroupId);
 }

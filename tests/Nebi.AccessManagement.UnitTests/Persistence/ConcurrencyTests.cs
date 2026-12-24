@@ -150,7 +150,7 @@ public class ConcurrencyTests
         host.Handler<RemoveGroupMemberHandler>()
             .Handle(AccessManagementTestHost.Context("crm", "org-a"), "grp-a-crm-operators", "user-nino");
 
-        Assert.Empty(reader.GetCurrent().GetGrants("user-nino", "org-a", "crm"));
+        Assert.Empty(reader.GetCurrent().GetAssignments("user-nino", "org-a", "crm"));
         Assert.False(decisions.Decide(Ask("crm.customer.list")).Allowed);
     }
 

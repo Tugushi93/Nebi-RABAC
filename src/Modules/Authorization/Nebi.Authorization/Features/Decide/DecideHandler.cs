@@ -59,20 +59,56 @@ internal sealed class DecideHandler
 
         // 5 to 7. Group memberships in this exact organization and product, the roles those
         // groups hold, and the permissions those roles carry.
-        var carryingGrants = snapshot
-            .GetGrants(input.UserId, input.OrganizationId, input.ProductId)
-            .Where(grant => grant.PermissionKeys.Contains(input.PermissionKey))
+        var carryingAssignments = snapshot
+            .GetAssignments(input.UserId, input.OrganizationId, input.ProductId)
+            .Where(assignment => assignment.PermissionKeys.Contains(input.PermissionKey))
             .ToArray();
 
-        if (carryingGrants.Length == 0)
+        if (carryingAssignments.Length == 0)
         {
             return AuthorizationDecisionResult.Deny(DecisionReasonCodes.NoGrant);
         }
 
         // 8. Scope, when the permission declares a dimension.
         return permission.TargetDimension == ScopeDimension.None
-            ? AuthorizationDecisionResult.Allow(ScopeEvaluator.Ids(carryingGrants))
-            : ScopeEvaluator.Evaluate(snapshot, input, permission, carryingGrants);
+            ? AuthorizationDecisionResult.Allow(ScopeEvaluator.Ids(carryingAssignments))
+            : ScopeEvaluator.Evaluate(snapshot, input, permission, carryingAssignments);
+    }
+
+    /// <summary>
+    /// The context gates, with the state of each one, not merely the first that failed.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Every lookup happens up front and the ordered gates are then applied to what was found, so
+    /// an administrative summary can report the membership status even when the organization gate
+    /// failed earlier. The gate order and the reason each produces are unchanged; this is the
+    /// same policy, reported in more detail.
+    /// </para>
+    /// <para>
+    /// This is the one implementation of the context policy. <see cref="ResolveContext"/> is a
+    /// projection of it, and the effective-permissions read calls it directly. There is no second
+    /// copy to drift.
+    /// </para>
+    /// </remarks>
+    internal static AccessContextDetail ResolveContextDetail(
+        IAccessConfigurationSnapshot snapshot,
+        string userId,
+        string organizationId,
+        string productId)
+    {
+        var user = snapshot.FindUser(userId);
+        var organization = snapshot.FindOrganization(organizationId);
+        var membership = snapshot.FindMembership(userId, organizationId);
+        var product = snapshot.FindProduct(productId);
+
+        return new AccessContextDetail(
+            ResolveContext(snapshot, userId, organizationId, productId),
+            user?.Status,
+            organization?.Status,
+            membership?.Status,
+            product?.Status,
+            snapshot.IsProductSubscribed(organizationId, productId));
     }
 
     /// <summary>
@@ -93,7 +129,7 @@ internal sealed class DecideHandler
 
         if (user.Status != EntityStatus.Active)
         {
-            // Checked before grants on purpose: a disabled user who still holds a complete grant
+            // Checked before assignments on purpose: a disabled user who still holds a complete assignment
             // must be refused, not evaluated.
             return DecisionReasonCodes.UserDisabled;
         }
@@ -142,3 +178,26 @@ internal sealed class DecideHandler
         return null;
     }
 }
+
+/// <summary>
+/// The state of every context gate for one user, organization and product.
+/// </summary>
+/// <param name="FailureReason">
+/// The reason the first failing gate produced, or <c>null</c> when every gate holds. Identical to
+/// what <see cref="DecideHandler.ResolveContext"/> returns for the same inputs.
+/// </param>
+/// <param name="MembershipStatus">
+/// <c>null</c> when the user has no membership row of this organization at all, which is a
+/// different fact from holding one that is switched off.
+/// </param>
+/// <param name="IsProductSubscribed">
+/// Whether the organization's subscription row is active, independently of the product's own
+/// global status.
+/// </param>
+internal sealed record AccessContextDetail(
+    string? FailureReason,
+    EntityStatus? UserStatus,
+    EntityStatus? OrganizationStatus,
+    EntityStatus? MembershipStatus,
+    EntityStatus? ProductStatus,
+    bool IsProductSubscribed);

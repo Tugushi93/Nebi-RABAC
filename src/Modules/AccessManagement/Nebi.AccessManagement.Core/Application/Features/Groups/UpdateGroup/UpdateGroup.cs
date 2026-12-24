@@ -75,7 +75,7 @@ internal sealed class UpdateGroupHandler
                 updated.ProductId,
                 updated.OrganizationId,
                 view.GetGroupMembers(groupId),
-                [.. view.GetGrantsOfGroup(groupId).Select(grant => grant.RoleId)]))
+                [.. view.GetAssignmentsOfGroup(groupId).Select(assignment => assignment.RoleId)]))
             : OperationResult<GroupResponse>.From(commit);
     }
 

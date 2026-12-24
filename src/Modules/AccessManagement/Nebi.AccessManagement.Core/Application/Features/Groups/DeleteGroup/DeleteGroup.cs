@@ -9,14 +9,14 @@ namespace Nebi.AccessManagement.Core.Application.Features.Groups.DeleteGroup;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Delete behaviour: a group is removed along with its memberships, its grants, and the scope
-/// rows of those grants, all in one commit. Those rows have no meaning without the group, so
+/// Delete behaviour: a group is removed along with its memberships, its assignments, and the scope
+/// rows of those assignments, all in one commit. Those rows have no meaning without the group, so
 /// leaving them would create exactly the dangling relationships the validator refuses.
 /// </para>
 /// <para>
 /// The audit record survives the group and keeps its name and identifier, so the history remains
 /// readable after the entity is gone. Access is revoked immediately: the next decision evaluates
-/// the published configuration, which no longer contains the grants.
+/// the published configuration, which no longer contains the assignments.
 /// </para>
 /// </remarks>
 internal sealed class DeleteGroupHandler
@@ -54,14 +54,14 @@ internal sealed class DeleteGroupHandler
 
         return _store.Commit(context.ToCommitContext(), draft =>
         {
-            var grantIds = draft.GroupRoles
-                .Where(grant => UpdateGroupHandler.Same(grant.GroupId, groupId))
-                .Select(grant => grant.GrantId)
+            var assignmentIds = draft.Assignments
+                .Where(assignment => UpdateGroupHandler.Same(assignment.GroupId, groupId))
+                .Select(assignment => assignment.AssignmentId)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            draft.ScopeAssignments.RemoveAll(scope => grantIds.Contains(scope.GrantId));
-            draft.GroupRoles.RemoveAll(grant => UpdateGroupHandler.Same(grant.GroupId, groupId));
-            draft.UserGroups.RemoveAll(link => UpdateGroupHandler.Same(link.GroupId, groupId));
+            draft.AssignmentScopes.RemoveAll(scope => assignmentIds.Contains(scope.AssignmentId));
+            draft.Assignments.RemoveAll(assignment => UpdateGroupHandler.Same(assignment.GroupId, groupId));
+            draft.GroupMemberships.RemoveAll(link => UpdateGroupHandler.Same(link.GroupId, groupId));
             draft.Groups.RemoveAll(candidate => UpdateGroupHandler.Same(candidate.GroupId, groupId));
 
             return MutationOutcome.Changed(new AuditEntry(

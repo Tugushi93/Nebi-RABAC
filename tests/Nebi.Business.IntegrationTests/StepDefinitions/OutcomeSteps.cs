@@ -243,64 +243,227 @@ public sealed class OutcomeSteps
 
     // ---- effective access ------------------------------------------------------------------------
 
+    /// <summary>
+    /// What the configuration grants, whatever the context currently says.
+    /// </summary>
+    /// <remarks>
+    /// Switching an account, a membership, an organization or a product off deletes nothing. This
+    /// is the list that proves it, and the list that says what will come back when the switch
+    /// goes back on.
+    /// </remarks>
+    [Then("the configured permissions are {string}")]
+    public void ThenTheConfiguredPermissionsAre(string permissionKeys)
+        => AssertKeys("configuredPermissions", "configured", permissionKeys);
+
+    [Then("the configured permissions include {string}")]
+    public void ThenTheConfiguredPermissionsInclude(string permissionKey)
+        => AssertIncludes("configuredPermissions", "configured", permissionKey);
+
+    /// <summary>
+    /// What is usable right now: configured, past every context gate, and with a reach where one
+    /// is required.
+    /// </summary>
+    /// <remarks>
+    /// A scope-bearing key here says a reach is configured for it, never that every employee or
+    /// brand is within that reach. Only a decision answers that, and only per target.
+    /// </remarks>
     [Then("the effective permissions are {string}")]
     public void ThenTheEffectivePermissionsAre(string permissionKeys)
-    {
-        var expected = PlatformSteps.Split(permissionKeys).OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        var actual = Strings("permissionKeys").OrderBy(k => k, StringComparer.Ordinal).ToArray();
-
-        Assert.True(
-            expected.SequenceEqual(actual, StringComparer.OrdinalIgnoreCase),
-            $"Expected effective permissions [{string.Join(", ", expected)}], got [{string.Join(", ", actual)}].");
-    }
+        => AssertKeys("effectivePermissions", "effective", permissionKeys);
 
     [Then("the effective permissions include {string}")]
     public void ThenTheEffectivePermissionsInclude(string permissionKey)
+        => AssertIncludes("effectivePermissions", "effective", permissionKey);
+
+    [Then("no effective permissions are held")]
+    public void ThenNoEffectivePermissionsAreHeld()
     {
-        var actual = Strings("permissionKeys");
+        var effective = Strings("effectivePermissions");
 
         Assert.True(
-            actual.Contains(permissionKey, StringComparer.OrdinalIgnoreCase),
-            $"Expected '{permissionKey}' among [{string.Join(", ", actual)}].");
+            effective.Length == 0,
+            $"Expected no effective permissions, got [{string.Join(", ", effective)}].");
+    }
+
+    [Then("no configured permissions are held")]
+    public void ThenNoConfiguredPermissionsAreHeld()
+    {
+        var configured = Strings("configuredPermissions");
+
+        Assert.True(
+            configured.Length == 0,
+            $"Expected no configured permissions, got [{string.Join(", ", configured)}].");
     }
 
     /// <summary>
-    /// No permissions, whatever the chain looks like.
+    /// A key the configuration grants that cannot currently be used, and why.
+    /// </summary>
+    /// <remarks>
+    /// The two lists say what; only this says why. The reason is an existing decision reason
+    /// code, so an administrator reading it and a gateway operator reading a denial are reading
+    /// the same vocabulary.
+    /// </remarks>
+    [Then("permission {string} is configured but not effective because {string}")]
+    public void ThenAPermissionIsIneffective(string permissionKey, string reason)
+    {
+        var key = _state.Resolve(permissionKey);
+
+        Assert.Contains(key, Strings("configuredPermissions"), StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(key, Strings("effectivePermissions"), StringComparer.OrdinalIgnoreCase);
+
+        var entries = Response().Json.GetProperty("ineffectivePermissions").EnumerateArray()
+            .Select(entry => (
+                Key: entry.GetProperty("permissionKey").GetString()!,
+                Reason: entry.GetProperty("reason").GetString()!))
+            .ToArray();
+
+        var match = entries.FirstOrDefault(entry =>
+            string.Equals(entry.Key, key, StringComparison.OrdinalIgnoreCase));
+
+        Assert.True(
+            match.Key is not null,
+            $"Expected '{key}' among the ineffective permissions " +
+            $"[{string.Join(", ", entries.Select(entry => entry.Key))}].");
+
+        Assert.True(
+            string.Equals(match.Reason, reason, StringComparison.Ordinal),
+            $"Expected '{key}' to be ineffective because '{reason}', got '{match.Reason}'.");
+    }
+
+    /// <summary>
+    /// The invariant the whole distinction rests on.
+    /// </summary>
+    /// <remarks>
+    /// Effective is built by filtering configured, so it can never contain a key configured does
+    /// not. Asserted directly rather than inferred, because a response that broke it would
+    /// otherwise look plausible.
+    /// </remarks>
+    [Then("the effective permissions are a subset of the configured permissions")]
+    public void ThenEffectiveIsASubsetOfConfigured()
+    {
+        var configured = Strings("configuredPermissions");
+        var effective = Strings("effectivePermissions");
+
+        var stray = effective.Except(configured, StringComparer.OrdinalIgnoreCase).ToArray();
+
+        Assert.True(
+            stray.Length == 0,
+            $"Effective permissions [{string.Join(", ", stray)}] are not configured.");
+    }
+
+    /// <summary>
+    /// No permissions at all: neither configured nor effective.
     /// </summary>
     /// <remarks>
     /// Distinct from "nothing is held" on purpose. A user in a group whose role carries no
-    /// permissions genuinely holds a grant — the read reports it, and that is correct — but the
-    /// grant confers nothing. This step asserts the part that matters for authorization.
+    /// permissions genuinely holds an assignment — the read reports it, and that is correct — but
+    /// the assignment confers nothing.
     /// </remarks>
     [Then("no permissions are held")]
     public void ThenNoPermissionsAreHeld()
     {
-        var permissions = Strings("permissionKeys");
+        var configured = Strings("configuredPermissions");
+        var effective = Strings("effectivePermissions");
 
         Assert.True(
-            permissions.Length == 0,
-            $"Expected the user to hold no permissions, got [{string.Join(", ", permissions)}].");
+            configured.Length == 0 && effective.Length == 0,
+            $"Expected the user to hold no permissions, got configured " +
+            $"[{string.Join(", ", configured)}] and effective [{string.Join(", ", effective)}].");
     }
 
-    [Then("the effective access reports {int} grant")]
-    [Then("the effective access reports {int} grants")]
+    /// <summary>
+    /// The overall context, in the same vocabulary a decision uses.
+    /// </summary>
+    /// <remarks>
+    /// <c>allowed</c> when every context condition holds, otherwise the first that failed. It
+    /// describes the context and never the configuration: a user whose membership is switched off
+    /// still has whatever was configured for them, which is what the configured list reports.
+    /// </remarks>
+    [Then("the effective access reason is {string}")]
+    public void ThenTheEffectiveAccessReasonIs(string reason)
+    {
+        var actual = Response().Json.GetProperty("reason").GetString();
+
+        Assert.True(
+            string.Equals(actual, reason, StringComparison.Ordinal),
+            $"Expected the effective-access reason '{reason}', got '{actual}'.");
+    }
+
+    // ---- the context the summary reports ---------------------------------------------------------
+
+    [Then("the reported user status is {string}")]
+    public void ThenTheReportedUserStatusIs(string status) => AssertContext("userStatus", status);
+
+    [Then("the reported membership status is {string}")]
+    public void ThenTheReportedMembershipStatusIs(string status) => AssertContext("membershipStatus", status);
+
+    [Then("the reported organization status is {string}")]
+    public void ThenTheReportedOrganizationStatusIs(string status) => AssertContext("organizationStatus", status);
+
+    [Then("the reported product status is {string}")]
+    public void ThenTheReportedProductStatusIs(string status) => AssertContext("productStatus", status);
+
+    [Then("the product is reported as enabled")]
+    public void ThenTheProductIsReportedEnabled() => AssertProductEnabled(true);
+
+    [Then("the product is reported as not enabled")]
+    public void ThenTheProductIsReportedNotEnabled() => AssertProductEnabled(false);
+
+    private void AssertProductEnabled(bool expected)
+    {
+        var actual = Response().Json.GetProperty("isProductEnabled").GetBoolean();
+
+        Assert.True(actual == expected, $"Expected isProductEnabled {expected}, got {actual}.");
+    }
+
+    private void AssertContext(string property, string expected)
+    {
+        var element = Response().Json.GetProperty(property);
+        var actual = element.ValueKind == System.Text.Json.JsonValueKind.Null ? "none" : element.GetString();
+
+        Assert.True(
+            string.Equals(actual, expected, StringComparison.Ordinal),
+            $"Expected {property} '{expected}', got '{actual}'.");
+    }
+
+    private void AssertKeys(string property, string label, string permissionKeys)
+    {
+        var expected = PlatformSteps.Split(permissionKeys).OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        var actual = Strings(property).OrderBy(k => k, StringComparer.Ordinal).ToArray();
+
+        Assert.True(
+            expected.SequenceEqual(actual, StringComparer.OrdinalIgnoreCase),
+            $"Expected {label} permissions [{string.Join(", ", expected)}], got [{string.Join(", ", actual)}].");
+    }
+
+    private void AssertIncludes(string property, string label, string permissionKey)
+    {
+        var actual = Strings(property);
+
+        Assert.True(
+            actual.Contains(permissionKey, StringComparer.OrdinalIgnoreCase),
+            $"Expected '{permissionKey}' among the {label} permissions [{string.Join(", ", actual)}].");
+    }
+
+    [Then("the effective access reports {int} assignment")]
+    [Then("the effective access reports {int} assignments")]
     public void ThenTheEffectiveAccessReportsGrants(int count)
     {
-        var actual = Response().Json.GetProperty("grants").EnumerateArray().Count();
+        var actual = Response().Json.GetProperty("assignments").EnumerateArray().Count();
 
-        Assert.True(actual == count, $"Expected {count} grant(s) in the effective-access read, got {actual}.");
+        Assert.True(actual == count, $"Expected {count} assignment(s) in the effective-access read, got {actual}.");
     }
 
     [Then("nothing is held")]
     public void ThenNothingIsHeld()
     {
-        var permissions = Strings("permissionKeys");
-        var grants = Response().Json.GetProperty("grants").EnumerateArray().Count();
+        var permissions = Strings("configuredPermissions");
+        var assignments = Response().Json.GetProperty("assignments").EnumerateArray().Count();
 
         Assert.True(
-            permissions.Length == 0 && grants == 0,
+            permissions.Length == 0 && assignments == 0,
             $"Expected the user to hold nothing, got permissions [{string.Join(", ", permissions)}] " +
-            $"through {grants} grant(s).");
+            $"through {assignments} assignment(s).");
     }
 
     // ---- scope -----------------------------------------------------------------------------------

@@ -54,7 +54,7 @@ internal sealed class AddGroupMemberHandler
 
         // A disabled user is refused every decision anyway, so adding one grants nothing today.
         // It does leave a membership that silently becomes live the moment the account is
-        // re-enabled, which is a grant nobody reviewed. Refusing here keeps the decision to give
+        // re-enabled, which is a assignment nobody reviewed. Refusing here keeps the decision to give
         // someone access and the decision to re-enable them as two separate, visible acts.
         if (user.Status != EntityStatus.Active)
         {
@@ -83,12 +83,24 @@ internal sealed class AddGroupMemberHandler
             return OperationResult.Conflict($"User {userId} is already a member of group {groupId}.");
         }
 
+        // The group membership is stored against the organization membership, not the user. The
+        // API speaks in user identifiers and this is where that is resolved: the caller never
+        // has to know the membership identifier exists, and the stored relationship cannot name
+        // a user who does not belong to the group's organization.
+        var membership = view.FindMembership(user.UserId, group.OrganizationId);
+        if (membership is null)
+        {
+            return OperationResult.Invalid(
+                $"User {userId} has no membership of organization {group.OrganizationId}, " +
+                "which the group belongs to.");
+        }
+
         return _store.Commit(context.ToCommitContext(), draft =>
         {
-            draft.UserGroups.Add(new UserGroup(user.UserId, group.GroupId));
+            draft.GroupMemberships.Add(new GroupMembership(membership.MembershipId, group.GroupId));
 
             return MutationOutcome.Changed(new AuditEntry(
-                "group.member.added", nameof(UserGroup), groupId, NewValue: user.UserId));
+                "group.member.added", nameof(GroupMembership), groupId, NewValue: user.UserId));
         });
     }
 }

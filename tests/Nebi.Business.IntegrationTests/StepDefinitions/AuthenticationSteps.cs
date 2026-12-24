@@ -103,6 +103,195 @@ public sealed class AuthenticationSteps
         });
     }
 
+    /// <summary>
+    /// Switches one organization membership off, or back on.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>A different business operation from disabling an account.</b> The account stays active
+    /// and every other membership of the same user is untouched; what changes is one
+    /// <c>OrganizationMembership.Status</c>, which is what "this person has left this
+    /// organization" means.
+    /// </para>
+    /// <para>
+    /// The boundary is the same one the account steps use, and for the same reason: membership is
+    /// owned by the identity system. Access Management has no endpoint for it —
+    /// <c>/groups/{id}/members</c> is <em>group</em> membership, a different relationship — and
+    /// adding one so a test could reach it would be production surface built for the test. The
+    /// fixture reads the live configuration through <c>IAccessConfigurationReader</c>, the
+    /// module's own public read contract, changes the one row, and restarts the host on the
+    /// result. Everything the scenario configured survives, and the real engine answers every
+    /// question on both sides of the transition.
+    /// </para>
+    /// </remarks>
+    [Given("the membership of {string} in {string} is disabled")]
+    [When("the membership of {string} in {string} is disabled")]
+    public Task WhenAMembershipIsDisabled(string userId, string organization)
+        => SetMembershipStatusAsync(userId, organization, EntityStatus.Disabled);
+
+    [Given("the membership of {string} in {string} is reactivated")]
+    [When("the membership of {string} in {string} is reactivated")]
+    public Task WhenAMembershipIsReactivated(string userId, string organization)
+        => SetMembershipStatusAsync(userId, organization, EntityStatus.Active);
+
+    private Task SetMembershipStatusAsync(string userId, string organization, EntityStatus status)
+    {
+        var id = _state.Resolve(userId);
+        var organizationId = _state.Resolve(organization);
+
+        return _state.RestartWithAsync(tables =>
+        {
+            var membership = tables.OrganizationMemberships.FirstOrDefault(candidate =>
+                string.Equals(candidate.UserId, id, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(candidate.OrganizationId, organizationId, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException(
+                    $"No membership of '{organizationId}' for user '{id}' in the access configuration.");
+
+            return tables with
+            {
+                OrganizationMemberships =
+                [
+                    .. tables.OrganizationMemberships.Select(candidate =>
+                        candidate == membership ? membership with { Status = status } : candidate)
+                ]
+            };
+        });
+    }
+
+    /// <summary>
+    /// Gives a user a membership of an organization they do not yet belong to.
+    /// </summary>
+    /// <remarks>
+    /// Memberships arrive from the identity system, so a scenario that needs a user in a third
+    /// organization provisions one at the same boundary the status transitions use rather than
+    /// having the seed carry a row that exists only for one test.
+    /// </remarks>
+    /// <summary>
+    /// Takes the membership row away entirely, rather than switching it off.
+    /// </summary>
+    /// <remarks>
+    /// Removal is not an operation Access Management offers; like the status change, it belongs to
+    /// the identity system, so it is performed at the same fixture boundary. The published
+    /// configuration is validated as a whole on restart, which means a membership still carrying
+    /// group memberships cannot simply vanish — the scenarios that use this say so explicitly.
+    /// </remarks>
+    [Given("the membership of {string} in {string} is removed")]
+    [When("the membership of {string} in {string} is removed")]
+    public Task WhenAMembershipIsRemoved(string userId, string organization)
+    {
+        var id = _state.Resolve(userId);
+        var organizationId = _state.Resolve(organization);
+
+        return _state.RestartWithAsync(tables =>
+        {
+            var membership = tables.OrganizationMemberships.FirstOrDefault(candidate =>
+                string.Equals(candidate.UserId, id, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(candidate.OrganizationId, organizationId, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException(
+                    $"No membership of '{organizationId}' for user '{id}' in the access configuration.");
+
+            return tables with
+            {
+                OrganizationMemberships =
+                [
+                    .. tables.OrganizationMemberships.Where(candidate => candidate != membership)
+                ],
+                GroupMemberships =
+                [
+                    .. tables.GroupMemberships.Where(link => !string.Equals(
+                        link.OrganizationMembershipId, membership.MembershipId, StringComparison.OrdinalIgnoreCase))
+                ]
+            };
+        });
+    }
+
+    [Given("{string} also belongs to {string}")]
+    public Task GivenTheUserAlsoBelongsTo(string userId, string organization)
+    {
+        var id = _state.Resolve(userId);
+        var organizationId = _state.Resolve(organization);
+
+        return _state.RestartWithAsync(tables =>
+        {
+            if (tables.OrganizationMemberships.Any(candidate =>
+                    string.Equals(candidate.UserId, id, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(candidate.OrganizationId, organizationId, StringComparison.OrdinalIgnoreCase)))
+            {
+                return tables;
+            }
+
+            return tables with
+            {
+                OrganizationMemberships =
+                [
+                    .. tables.OrganizationMemberships,
+                    new OrganizationMembership(
+                        $"mem-{id.Replace("user-", string.Empty)}-{organizationId.Replace("org-", string.Empty)}",
+                        id,
+                        organizationId,
+                        EntityStatus.Active)
+                ]
+            };
+        });
+    }
+
+    /// <summary>
+    /// Reads one membership row straight out of the live configuration.
+    /// </summary>
+    /// <remarks>
+    /// For the assertions that have to distinguish "the account is off" from "this membership is
+    /// off". No endpoint reports membership status, so this observes it at the same read boundary
+    /// the transition is made at.
+    /// </remarks>
+    [Then("the account of {string} is {string}")]
+    public void ThenTheAccountIs(string userId, string status)
+    {
+        var id = _state.Resolve(userId);
+
+        var user = _state.Application.CaptureConfiguration().Users
+            .FirstOrDefault(candidate => string.Equals(candidate.UserId, id, StringComparison.OrdinalIgnoreCase));
+
+        Assert.True(user is not null, $"No user '{id}' in the access configuration.");
+
+        Assert.True(
+            string.Equals(user!.Status.ToString(), status, StringComparison.OrdinalIgnoreCase),
+            $"Expected the account of '{id}' to be {status}, got {user.Status}. " +
+            "Disabling a membership must leave the account alone.");
+    }
+
+    [Then("the membership of {string} in {string} is {string}")]
+    public void ThenTheMembershipIs(string userId, string organization, string status)
+    {
+        var id = _state.Resolve(userId);
+        var organizationId = _state.Resolve(organization);
+
+        var membership = _state.Application.CaptureConfiguration().OrganizationMemberships
+            .FirstOrDefault(candidate =>
+                string.Equals(candidate.UserId, id, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(candidate.OrganizationId, organizationId, StringComparison.OrdinalIgnoreCase));
+
+        Assert.True(membership is not null, $"No membership of '{organizationId}' for '{id}'.");
+
+        Assert.True(
+            string.Equals(membership!.Status.ToString(), status, StringComparison.OrdinalIgnoreCase),
+            $"Expected the membership of '{id}' in '{organizationId}' to be {status}, got {membership.Status}.");
+    }
+
+    [Then("{string} holds exactly {int} organization memberships")]
+    public void ThenTheUserHoldsMemberships(string userId, int count)
+    {
+        var id = _state.Resolve(userId);
+
+        var memberships = _state.Application.CaptureConfiguration().OrganizationMemberships
+            .Where(candidate => string.Equals(candidate.UserId, id, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        Assert.True(
+            memberships.Length == count,
+            $"Expected {count} membership(s) for '{id}', got {memberships.Length}: " +
+            string.Join(", ", memberships.Select(m => $"{m.OrganizationId}={m.Status}")));
+    }
+
     [Given("a forged token is presented")]
     public void GivenAForgedTokenIsPresented()
         // A syntactically plausible JWT that this application never signed. The real bearer

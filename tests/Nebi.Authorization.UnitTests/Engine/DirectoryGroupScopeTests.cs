@@ -30,12 +30,12 @@ public class DirectoryGroupScopeTests
     [Fact]
     public void A_unit_scope_reaches_the_units_own_people()
     {
-        // Rusudan's grant names dg-a-engineering: Engineering's own members.
+        // Rusudan's assignment names dg-a-engineering: Engineering's own members.
         var result = _engine.Decide(
             Ask("user-rusudan", "org-a", "hr", "hr.employee.update", "Person", "emp-a-eng-1"));
 
         Assert.True(result.Allowed);
-        Assert.Equal(["grant-a-hr-eng-unit"], result.Via);
+        Assert.Equal(["assignment-a-hr-eng-unit"], result.Via);
     }
 
     [Fact]
@@ -53,13 +53,13 @@ public class DirectoryGroupScopeTests
     [Fact]
     public void A_unit_with_descendants_scope_reaches_the_child_unit()
     {
-        // Vano's grant names dg-a-engineering-tree, which the directory expanded to include
+        // Vano's assignment names dg-a-engineering-tree, which the directory expanded to include
         // Platform. Same kind of row, different prepared group.
         var result = _engine.Decide(
             Ask("user-vano", "org-a", "hr", "hr.employee.update", "Person", "emp-a-platform-1"));
 
         Assert.True(result.Allowed);
-        Assert.Equal(["grant-a-hr-eng-tree"], result.Via);
+        Assert.Equal(["assignment-a-hr-eng-tree"], result.Via);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class DirectoryGroupScopeTests
 
         Assert.True(finance.Allowed);
         Assert.True(it.Allowed);
-        Assert.Equal(["grant-a-hr-leadership"], finance.Via);
+        Assert.Equal(["assignment-a-hr-leadership"], finance.Via);
     }
 
     [Fact]
@@ -119,12 +119,12 @@ public class DirectoryGroupScopeTests
     [Fact]
     public void Self_scope_reaches_the_callers_own_record()
     {
-        // Ilia's grant is scoped to Self, and emp-a-it-self carries his user id.
+        // Ilia's assignment is scoped to Self, and emp-a-it-self carries his user id.
         var result = _engine.Decide(
             Ask("user-ilia", "org-a", "hr", "hr.employee.read", "Person", "emp-a-it-self"));
 
         Assert.True(result.Allowed);
-        Assert.Equal(["grant-a-hr-self"], result.Via);
+        Assert.Equal(["assignment-a-hr-self"], result.Via);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class DirectoryGroupScopeTests
     [Fact]
     public void The_finance_reach_that_used_to_be_a_department_row_is_unchanged()
     {
-        // Nino's grant now names dg-a-finance instead of dept-a-finance. Same two decisions.
+        // Nino's assignment now names dg-a-finance instead of dept-a-finance. Same two decisions.
         var inside = _engine.Decide(
             Ask("user-nino", "org-a", "hr", "hr.employee.update", "Person", "emp-a-finance-1"));
 
@@ -151,7 +151,7 @@ public class DirectoryGroupScopeTests
             Ask("user-nino", "org-a", "hr", "hr.employee.update", "Person", "emp-a-it-1"));
 
         Assert.True(inside.Allowed);
-        Assert.Equal(["grant-a-hr-manager"], inside.Via);
+        Assert.Equal(["assignment-a-hr-manager"], inside.Via);
 
         Assert.False(outside.Allowed);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, outside.Reason);

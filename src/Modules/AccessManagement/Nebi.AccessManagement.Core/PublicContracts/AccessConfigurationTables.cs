@@ -24,11 +24,11 @@ public sealed record AccessConfigurationTables
 
     public IReadOnlyList<Group> Groups { get; init; } = [];
 
-    public IReadOnlyList<UserGroup> UserGroups { get; init; } = [];
+    public IReadOnlyList<GroupMembership> GroupMemberships { get; init; } = [];
 
     public IReadOnlyList<Role> Roles { get; init; } = [];
 
-    public IReadOnlyList<GroupRole> GroupRoles { get; init; } = [];
+    public IReadOnlyList<Assignment> Assignments { get; init; } = [];
 
     public IReadOnlyList<Permission> Permissions { get; init; } = [];
 
@@ -45,7 +45,7 @@ public sealed record AccessConfigurationTables
     /// <summary>The platform administrative tier. Explicit configuration, not a claim.</summary>
     public IReadOnlyList<PlatformAdministrator> PlatformAdministrators { get; init; } = [];
 
-    public IReadOnlyList<ScopeAssignment> ScopeAssignments { get; init; } = [];
+    public IReadOnlyList<AssignmentScope> AssignmentScopes { get; init; } = [];
 
     public IReadOnlyList<Department> Departments { get; init; } = [];
 

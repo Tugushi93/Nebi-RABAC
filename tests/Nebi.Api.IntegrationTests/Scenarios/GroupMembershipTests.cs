@@ -10,7 +10,7 @@ namespace Nebi.Api.IntegrationTests.Scenarios;
 /// <remarks>
 /// Membership is the only way access is given in this model — a user holds a permission because
 /// a group they are in carries a role that carries it — so these three endpoints are where access
-/// is actually granted and revoked, and every rule here is a rule about who may grant what.
+/// is actually granted and revoked, and every rule here is a rule about who may assignment what.
 /// </remarks>
 public class GroupMembershipTests : IAsyncLifetime
 {

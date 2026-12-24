@@ -129,13 +129,13 @@ Feature: HR scoped RBAC lifecycle
     # of the assignment, so one sees Engineering and the other sees Engineering and Platform.
     When a gateway asks whether "user-rusudan" may "hr.employee.update" on "Person" "emp-a-eng-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-hr-eng-unit"
+    And access is granted through assignment "assignment-a-hr-eng-unit"
     When a gateway asks whether "user-rusudan" may "hr.employee.update" on "Person" "emp-a-platform-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "target_outside_scope"
     When a gateway asks whether "user-vano" may "hr.employee.update" on "Person" "emp-a-platform-1" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-hr-eng-tree"
+    And access is granted through assignment "assignment-a-hr-eng-tree"
 
   Scenario: A scope-bearing permission asked without a target is not a decision anybody can act on
     When a gateway asks whether "user-nino" may "hr.employee.update" in "hr" of "org-a"
@@ -146,7 +146,7 @@ Feature: HR scoped RBAC lifecycle
   Scenario: A permission with no scope dimension needs no target at all
     When a gateway asks whether "user-nino" may "hr.employee.list" in "hr" of "org-a"
     Then access is allowed
-    And access is granted through assignment "grant-a-hr-manager"
+    And access is granted through assignment "assignment-a-hr-manager"
 
   Scenario: Scope cannot be configured on a product that evaluates none
     Given the organization administrator of "org-a" is signed in

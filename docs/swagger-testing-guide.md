@@ -57,7 +57,7 @@ Nino is an HR Manager in `org-a`, scoped to Finance, and the target is a Finance
 ```
 
 ```
-200  {"allowed":true,"reason":"allowed","correlationId":"case-1","via":["grant-a-hr-manager"]}
+200  {"allowed":true,"reason":"allowed","correlationId":"case-1","via":["assignment-a-hr-manager"]}
 ```
 
 `via` names the grant the allow came through. One grant carried both the permission and the reach.
@@ -111,7 +111,7 @@ Same user, same permission and same grant as case 1 — only the target changes.
 ```
 
 ```
-200  {"allowed":false,"reason":"target_outside_scope","correlationId":"case-4","via":["grant-a-hr-manager"]}
+200  {"allowed":false,"reason":"target_outside_scope","correlationId":"case-4","via":["assignment-a-hr-manager"]}
 ```
 
 `via` is populated on a scope denial too: it names the grants that were considered, which is what
@@ -133,7 +133,7 @@ are not a permission anyone granted him.
 ```
 
 ```
-200  {"allowed":false,"reason":"no_scope_row","correlationId":"case-5","via":["grant-a-hr-manager-unscoped"]}
+200  {"allowed":false,"reason":"no_scope_row","correlationId":"case-5","via":["assignment-a-hr-manager-unscoped"]}
 ```
 
 `no_scope_row` rather than `target_outside_scope`: the grant that carries the key has no reach
@@ -153,7 +153,7 @@ request carries no target and no scope row is consulted.
 ```
 
 ```
-200  {"allowed":true,"reason":"allowed","correlationId":"case-6","via":["grant-a-crm-admin"]}
+200  {"allowed":true,"reason":"allowed","correlationId":"case-6","via":["assignment-a-crm-admin"]}
 ```
 
 ### A malformed request is not a verdict
@@ -200,7 +200,7 @@ Bidzina is an active member of `org-a` and in no group at all.
 **After** — the same decision request, unchanged:
 
 ```
-200  {"allowed":true,"reason":"allowed","via":["grant-a-crm-operator"]}
+200  {"allowed":true,"reason":"allowed","via":["assignment-a-crm-operator"]}
 ```
 
 No token was reissued and nothing was refreshed. Access is not in the token: it is in the
@@ -258,12 +258,12 @@ Every decision writes one structured log line:
 {
   "LogLevel": "Information",
   "Category": "Nebi.Authorization.Endpoints.Decide",
-  "Message": "Decision True for user user-nino in org-a/hr on hr.employee.update (target Person:emp-a-finance-1). Reason: allowed. Via: grant-a-hr-manager. CorrelationId: case-1.",
+  "Message": "Decision True for user user-nino in org-a/hr on hr.employee.update (target Person:emp-a-finance-1). Reason: allowed. Via: assignment-a-hr-manager. CorrelationId: case-1.",
   "State": {
     "Allowed": true, "UserId": "user-nino", "OrganizationId": "org-a",
     "ProductId": "hr", "PermissionKey": "hr.employee.update",
     "TargetType": "Person", "TargetId": "emp-a-finance-1",
-    "Reason": "allowed", "Via": "grant-a-hr-manager", "CorrelationId": "case-1"
+    "Reason": "allowed", "Via": "assignment-a-hr-manager", "CorrelationId": "case-1"
   }
 }
 ```

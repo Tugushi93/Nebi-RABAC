@@ -29,16 +29,16 @@ internal sealed class AccessConfigurationDraft
         OrganizationMemberships = [.. tables.OrganizationMemberships];
         Products = [.. tables.Products];
         Groups = [.. tables.Groups];
-        UserGroups = [.. tables.UserGroups];
+        GroupMemberships = [.. tables.GroupMemberships];
         Roles = [.. tables.Roles];
-        GroupRoles = [.. tables.GroupRoles];
+        Assignments = [.. tables.Assignments];
         Permissions = [.. tables.Permissions];
         RolePermissions = [.. tables.RolePermissions];
         OrganizationProducts = [.. tables.OrganizationProducts];
         RoleTemplates = [.. tables.RoleTemplates];
         RoleTemplatePermissions = [.. tables.RoleTemplatePermissions];
         PlatformAdministrators = [.. tables.PlatformAdministrators];
-        ScopeAssignments = [.. tables.ScopeAssignments];
+        AssignmentScopes = [.. tables.AssignmentScopes];
         Departments = [.. tables.Departments];
         DirectoryGroups = [.. tables.DirectoryGroups];
         DirectoryGroupMembers = [.. tables.DirectoryGroupMembers];
@@ -59,11 +59,11 @@ internal sealed class AccessConfigurationDraft
 
     public List<Group> Groups { get; }
 
-    public List<UserGroup> UserGroups { get; }
+    public List<GroupMembership> GroupMemberships { get; }
 
     public List<Role> Roles { get; }
 
-    public List<GroupRole> GroupRoles { get; }
+    public List<Assignment> Assignments { get; }
 
     public List<Permission> Permissions { get; }
 
@@ -77,7 +77,7 @@ internal sealed class AccessConfigurationDraft
 
     public List<PlatformAdministrator> PlatformAdministrators { get; }
 
-    public List<ScopeAssignment> ScopeAssignments { get; }
+    public List<AssignmentScope> AssignmentScopes { get; }
 
     public List<Department> Departments { get; }
 
@@ -99,16 +99,16 @@ internal sealed class AccessConfigurationDraft
         OrganizationMemberships = OrganizationMemberships,
         Products = Products,
         Groups = Groups,
-        UserGroups = UserGroups,
+        GroupMemberships = GroupMemberships,
         Roles = Roles,
-        GroupRoles = GroupRoles,
+        Assignments = Assignments,
         Permissions = Permissions,
         RolePermissions = RolePermissions,
         OrganizationProducts = OrganizationProducts,
         RoleTemplates = RoleTemplates,
         RoleTemplatePermissions = RoleTemplatePermissions,
         PlatformAdministrators = PlatformAdministrators,
-        ScopeAssignments = ScopeAssignments,
+        AssignmentScopes = AssignmentScopes,
         Departments = Departments,
         DirectoryGroups = DirectoryGroups,
         DirectoryGroupMembers = DirectoryGroupMembers,

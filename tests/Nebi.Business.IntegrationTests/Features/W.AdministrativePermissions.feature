@@ -14,7 +14,7 @@ Feature: The administrative permission keys
 
   Scenario: access.directory.read reads configuration and changes nothing
     Given a custom role "Reader" exists in "access" of "org-a" with permissions "access.directory.read" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-bidzina" is signed in
     When the roles of "crm" in "org-a" are listed
@@ -32,7 +32,7 @@ Feature: The administrative permission keys
 
   Scenario: access.group.manage creates groups and manages membership, and nothing else
     Given a custom role "Group manager" exists in "access" of "org-a" with permissions "access.group.manage" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-bidzina" is signed in
     When a group "Managed" is created in "crm" of "org-a" as "$group"
@@ -51,7 +51,7 @@ Feature: The administrative permission keys
 
   Scenario: access.role.manage creates and deletes roles, and cannot change their permissions
     Given a custom role "Role manager" exists in "access" of "org-a" with permissions "access.role.manage" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-bidzina" is signed in
     When a custom role "Managed" is created in "crm" of "org-a" as "$managed"
@@ -68,7 +68,7 @@ Feature: The administrative permission keys
 
   Scenario: access.permission.manage changes what a role carries, and cannot create one
     Given a custom role "Permission manager" exists in "access" of "org-a" with permissions "access.permission.manage" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-bidzina" is signed in
     When permission "crm.customer.create" is attached to role "role-a-crm-operator" in "crm" of "org-a"
@@ -82,11 +82,11 @@ Feature: The administrative permission keys
 
   Scenario: access.assignment.manage joins roles to groups, and nothing else
     Given a custom role "Assignment manager" exists in "access" of "org-a" with permissions "access.assignment.manage" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     And a group "Target desk" exists in "crm" of "org-a" as "$target"
     Given "user-bidzina" is signed in
-    When role "role-a-crm-operator" is assigned to group "$target" in "crm" of "org-a" as "$newGrant"
+    When role "role-a-crm-operator" is assigned to group "$target" in "crm" of "org-a" as "$newAssignment"
     Then the request answers HTTP 201
     When role "role-a-crm-operator" is unassigned from group "$target" in "crm" of "org-a"
     Then the request answers HTTP 204
@@ -97,22 +97,22 @@ Feature: The administrative permission keys
 
   Scenario: access.scope.manage configures reach, and nothing else
     Given a custom role "Scope manager" exists in "access" of "org-a" with permissions "access.scope.manage" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-bidzina" is signed in
-    When the scope of assignment "grant-a-hr-manager" is set to "DirectoryGroup" "dg-a-it" in "org-a"
+    When the scope of assignment "assignment-a-hr-manager" is set to "DirectoryGroup" "dg-a-it" in "org-a"
     Then the request succeeds
-    When the scope of assignment "grant-a-hr-manager" in "org-a" is removed
+    When the scope of assignment "assignment-a-hr-manager" in "org-a" is removed
     Then the request answers HTTP 204
     # Reading the scope back is a directory read.
-    When the scope of assignment "grant-a-hr-manager" in "org-a" is read
+    When the scope of assignment "assignment-a-hr-manager" in "org-a" is read
     Then the request is refused with HTTP 403
     When role "role-a-hr-manager" is deleted in "hr" of "org-a"
     Then the request is refused with HTTP 403
 
   Scenario: access.audit.read reads the history, and nothing else
     Given a custom role "Auditor" exists in "access" of "org-a" with permissions "access.audit.read" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-bidzina" is signed in
     When the audit of "crm" in "org-a" is read
@@ -124,7 +124,7 @@ Feature: The administrative permission keys
 
   Scenario: A narrow administrator of one organization holds nothing in another
     Given a custom role "Group manager" exists in "access" of "org-a" with permissions "access.group.manage" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-giorgi" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-giorgi" is signed in
     When a group "Allowed here" is created in "crm" of "org-a"
@@ -137,7 +137,7 @@ Feature: The administrative permission keys
     # Removing the key from the role revokes the administrative right immediately, with no new
     # token: the control plane is protected by the data plane it configures.
     Given a custom role "Group manager" exists in "access" of "org-a" with permissions "access.group.manage" as "$role"
-    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$adminGroup" in "access" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$adminGroup" in "access" of "org-a"
     Given "user-bidzina" is signed in
     When a group "Before" is created in "crm" of "org-a"

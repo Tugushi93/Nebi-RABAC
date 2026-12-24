@@ -44,7 +44,7 @@ Feature: The administrative audit trail
       | Property   | Value              |
       | action     | group.member.added |
       | actorId    | user-keti          |
-      | entityType | UserGroup          |
+      | entityType | GroupMembership          |
       | entityId   | $group             |
       | newValue   | user-bidzina       |
     And the audit contains one record where:
@@ -97,43 +97,43 @@ Feature: The administrative audit trail
   Scenario: Creating and removing an assignment is recorded
     Given a custom role "Audited role" exists in "crm" of "org-a" as "$role"
     And a group "Audited desk" exists in "crm" of "org-a" as "$group"
-    When role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    When role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And role "$role" is unassigned from group "$group" in "crm" of "org-a"
     And the audit of "crm" in "org-a" is read
     Then the audit contains one record where:
       | Property       | Value         |
-      | action         | grant.created |
+      | action         | assignment.created |
       | actorId        | user-keti     |
       | organizationId | org-a         |
       | productId      | crm           |
-      | entityType     | GroupRole     |
-      | entityId       | $grant        |
+      | entityType     | Assignment     |
+      | entityId       | $assignment        |
     And the audit contains one record where:
       | Property | Value         |
-      | action   | grant.removed |
-      | entityId | $grant        |
+      | action   | assignment.removed |
+      | entityId | $assignment        |
 
   Scenario: Configuring and removing scope is recorded with the rows
     Given a custom role "Audited HR" exists in "hr" of "org-a" with permissions "hr.employee.update" as "$role"
     And a group "Audited HR" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
-    When the scope of assignment "$grant" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
-    And the scope of assignment "$grant" in "org-a" is removed
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
+    When the scope of assignment "$assignment" is set to "DirectoryGroup" "dg-a-finance" in "org-a"
+    And the scope of assignment "$assignment" in "org-a" is removed
     And the audit of "hr" in "org-a" is read
     Then the audit contains one record where:
       | Property       | Value                       |
-      | action         | grant.scope.configured      |
+      | action         | assignment.scope.configured      |
       | actorId        | user-keti                   |
       | organizationId | org-a                       |
       | productId      | hr                          |
-      | entityType     | ScopeAssignment             |
-      | entityId       | $grant                      |
+      | entityType     | AssignmentScope             |
+      | entityId       | $assignment                      |
       | previousValue  | (none)                      |
       | newValue       | DirectoryGroup:dg-a-finance |
     And the audit contains one record where:
       | Property      | Value                       |
-      | action        | grant.scope.removed         |
-      | entityId      | $grant                      |
+      | action        | assignment.scope.removed         |
+      | entityId      | $assignment                      |
       | previousValue | DirectoryGroup:dg-a-finance |
 
   Scenario: Enabling and disabling a product for an organization is recorded
@@ -171,7 +171,7 @@ Feature: The administrative audit trail
       | actorId        | user-platform                       |
       | organizationId | org-a                               |
       | productId      | access                              |
-      | entityType     | UserGroup                           |
+      | entityType     | GroupMembership                           |
       | newValue       | user-tamar                          |
     And the audit contains one record where:
       | Property      | Value                              |

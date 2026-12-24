@@ -64,8 +64,17 @@ Feature: Group names are unique inside a product and organization
 
   Scenario: The same name in another organization and another product is allowed
     Given the organization administrator of "org-b" is signed in
-    When a group "Finance desk" is created in "hr" of "org-b"
+    When a group "Finance desk" is created in "hr" of "org-b" as "$bGroup"
     Then the request answers HTTP 201
+    # The two are separate groups, and each is visible only where it belongs.
+    When the groups of "hr" in "org-b" are listed
+    Then the listed groups include "$bGroup"
+    Given the organization administrator of "org-a" is signed in
+    When the groups of "hr" in "org-a" are listed
+    Then the listed groups do not include "$bGroup"
+    # Read from org-a the group simply is not there, which gives away less than a refusal would.
+    When group "$bGroup" is read in "hr" of "org-a"
+    Then the request is refused with HTTP 404
 
   Scenario: Renaming onto an existing name is refused, and the group keeps its own
     Given a group "Support desk" exists in "crm" of "org-a" as "$second"
@@ -117,7 +126,7 @@ Feature: Group names are unique inside a product and organization
   Scenario: A refused creation leaves the existing group exactly as it was
     Given "user-bidzina" is a member of group "$original" in "crm" of "org-a"
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
-    And role "$role" is assigned to group "$original" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$original" in "crm" of "org-a" as "$assignment"
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
     When a group "Finance desk" is created in "crm" of "org-a"
@@ -128,13 +137,13 @@ Feature: Group names are unique inside a product and organization
     And the group holds roles "$role"
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
 
   Scenario: A refused rename leaves memberships and assignments untouched
     Given a group "Support desk" exists in "crm" of "org-a" as "$second"
     And "user-bidzina" is a member of group "$second" in "crm" of "org-a"
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$role"
-    And role "$role" is assigned to group "$second" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$second" in "crm" of "org-a" as "$assignment"
     When group "$second" is renamed to "Finance desk" in "crm" of "org-a"
     Then the request is refused with HTTP 409
     When group "$second" is read in "crm" of "org-a"
@@ -143,7 +152,7 @@ Feature: Group names are unique inside a product and organization
     And the group holds roles "$role"
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
 
   Scenario: A group still cannot be created without a name
     When a group " " is created in "crm" of "org-a"

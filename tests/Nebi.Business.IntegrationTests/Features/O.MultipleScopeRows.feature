@@ -10,16 +10,16 @@ Feature: Several scope rows on one assignment
     Given the organization administrator of "org-a" is signed in
     And a custom role "Wide HR" exists in "hr" of "org-a" with permissions "hr.employee.update, hr.brand-report.read" as "$role"
     And a group "Wide HR" exists in "hr" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
 
   Scenario: Two directory groups reach the union of both units
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
       | DirectoryGroup | dg-a-it      |
     Then the request succeeds
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
@@ -36,7 +36,7 @@ Feature: Several scope rows on one assignment
     And the reason is "target_outside_scope"
 
   Scenario: A directory group plus one named person reaches the unit and the exception
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
       | Person         | emp-a-eng-1  |
@@ -50,7 +50,7 @@ Feature: Several scope rows on one assignment
     And the reason is "target_outside_scope"
 
   Scenario: Two named people reach exactly those two
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind   | Value           |
       | Person | emp-a-finance-1 |
       | Person | emp-a-it-1      |
@@ -65,12 +65,12 @@ Feature: Several scope rows on one assignment
 
   Scenario: Self plus a directory group reaches the caller and the unit
     Given "user-ilia" is a member of group "$group" in "hr" of "org-a"
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind           | Value        |
       | Self           |              |
       | DirectoryGroup | dg-a-finance |
     Then the request succeeds
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the assignment has exactly the scopes:
       | Kind           | Value        |
       | Self           |              |
@@ -92,7 +92,7 @@ Feature: Several scope rows on one assignment
 
   Scenario: Self plus one named person reaches the caller and that person
     Given "user-ilia" is a member of group "$group" in "hr" of "org-a"
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind   | Value           |
       | Self   |                 |
       | Person | emp-a-finance-1 |
@@ -106,7 +106,7 @@ Feature: Several scope rows on one assignment
     And the reason is "target_outside_scope"
 
   Scenario: EveryoneInOrganization plus a person is still bounded by the organization
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind                   | Value           |
       | EveryoneInOrganization |                 |
       | Person                 | emp-b-finance-1 |
@@ -114,7 +114,7 @@ Feature: Several scope rows on one assignment
     # outright — a reach cannot be written across the boundary even alongside a valid row.
     Then the request is refused with HTTP 409
     And the error code is "invariant_violated"
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind                   | Value           |
       | EveryoneInOrganization |                 |
       | Person                 | emp-a-finance-1 |
@@ -126,7 +126,7 @@ Feature: Several scope rows on one assignment
     And the reason is "target_outside_scope"
 
   Scenario: Two brands reach both and no other
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind  | Value     |
       | Brand | brand-a-1 |
       | Brand | brand-a-2 |
@@ -140,7 +140,7 @@ Feature: Several scope rows on one assignment
     And the reason is "target_outside_scope"
 
   Scenario: A named brand alongside all brands of the organization adds nothing the wider row did not already reach
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind                    | Value     |
       | Brand                   | brand-a-1 |
       | AllBrandsOfOrganization |           |
@@ -154,7 +154,7 @@ Feature: Several scope rows on one assignment
     And the reason is "target_outside_scope"
 
   Scenario: A person row and a brand row are consulted independently
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind   | Value           |
       | Person | emp-a-finance-1 |
       | Brand  | brand-a-1       |
@@ -173,7 +173,7 @@ Feature: Several scope rows on one assignment
     And the reason is "target_outside_scope"
 
   Scenario: A directory group row and a brand row are consulted independently
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-it      |
       | Brand          | brand-a-2    |
@@ -192,7 +192,7 @@ Feature: Several scope rows on one assignment
   Scenario: Only the dimension of the permission being asked about is consulted
     # Both rows below are Brand rows. A Person permission therefore finds no row of its own
     # dimension at all, which is no_scope_row rather than a target outside a reach.
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind                    | Value     |
       | Brand                   | brand-a-1 |
       | AllBrandsOfOrganization |           |
@@ -205,15 +205,20 @@ Feature: Several scope rows on one assignment
     # The validation contract rejects a row that names something unreachable; it does not reject
     # two rows that name the same thing. What matters is that the duplicate changes nothing: the
     # decision is allowed once, through one assignment.
-    When the scope of assignment "$grant" in "org-a" is set to:
+    When the scope of assignment "$assignment" in "org-a" is set to:
       | Kind           | Value        |
       | DirectoryGroup | dg-a-finance |
       | DirectoryGroup | dg-a-finance |
     Then the request succeeds
-    When the scope of assignment "$grant" in "org-a" is read
+    When the scope of assignment "$assignment" in "org-a" is read
     Then the assignment has exactly 2 scope rows
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grant"
+    And the assignments considered were "$assignment"
     When the effective access of "user-bidzina" in "hr" of "org-a" is read
-    Then the effective permissions are "hr.employee.update, hr.brand-report.read"
+    Then the configured permissions are "hr.employee.update, hr.brand-report.read"
+    # Both rows are of the Person dimension. The Brand key is carried by the same assignment and
+    # has no row of its own dimension, so it is configured and not usable: a reach of the wrong
+    # dimension is not a reach at all.
+    And the effective permissions are "hr.employee.update"
+    And permission "hr.brand-report.read" is configured but not effective because "no_scope_row"

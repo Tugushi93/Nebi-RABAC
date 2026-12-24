@@ -3,7 +3,7 @@ Feature: Standard RBAC lifecycle
   throughout.
 
   The point is not that each endpoint works. It is that every authorization decision reads the
-  current configuration: no token is reissued after any change, nothing is cached, and a grant or
+  current configuration: no token is reissued after any change, nothing is cached, and an assignment or
   a revocation is in force on the very next decision.
 
   Scenario: Granting and revoking CRM access end to end
@@ -50,7 +50,7 @@ Feature: Standard RBAC lifecycle
     When the effective access of "user-bidzina" in "crm" of "org-a" is read
     Then the effective permissions are "crm.customer.update"
 
-    # 11 and 12. Removing the permission denies immediately. The grant still exists and carries
+    # 11 and 12. Removing the permission denies immediately. The assignment still exists and carries
     # nothing, which is why no assignment is reported.
     When permission "crm.customer.update" is removed from role "the role" in "crm" of "org-a"
     Then the request answers HTTP 204
@@ -95,12 +95,12 @@ Feature: Standard RBAC lifecycle
     Given the organization administrator of "org-a" is signed in
     When a gateway asks whether "user-dato" may "crm.customer.list" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "grant-a-crm-admin, grant-a-crm-operator"
+    And the assignments considered were "assignment-a-crm-admin, assignment-a-crm-operator"
     When permission "crm.customer.list" is removed from role "role-a-crm-operator" in "crm" of "org-a"
     Then the request answers HTTP 204
     When a gateway asks whether "user-dato" may "crm.customer.list" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "grant-a-crm-admin"
+    And the assignments considered were "assignment-a-crm-admin"
     When permission "crm.customer.list" is removed from role "role-a-crm-administrator" in "crm" of "org-a"
     Then the request answers HTTP 204
     When a gateway asks whether "user-dato" may "crm.customer.list" in "crm" of "org-a"

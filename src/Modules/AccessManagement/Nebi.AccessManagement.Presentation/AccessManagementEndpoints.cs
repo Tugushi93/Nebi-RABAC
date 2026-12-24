@@ -43,6 +43,7 @@ public static class AccessManagementEndpoints
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
+        endpoints.MapContextEndpoints();
         endpoints.MapProductEndpoints();
         endpoints.MapOrganizationEndpoints();
         endpoints.MapGroupEndpoints();
@@ -79,6 +80,27 @@ internal static class EndpointSupport
 
     public static AccessContext Context(HttpContext http, string productId, string organizationId)
         => new(ActorId(http), productId, organizationId, CorrelationId(http));
+
+    /// <summary>
+    /// The organizations the authenticated identity asserts.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// One claim per active membership, as the identity provider issued them. This says where the
+    /// identity <em>claims</em> it may act; it is never authority on its own. Every use case that
+    /// reads this also checks the configuration, because a membership switched off since the
+    /// token was issued is not an organization the caller may act in.
+    /// </para>
+    /// <para>
+    /// A Platform Administrator has none of these, by design, and administers organizations
+    /// through platform authority instead.
+    /// </para>
+    /// </remarks>
+    public static IReadOnlyList<string> AssertedOrganizationIds(HttpContext context)
+        => [.. context.User.FindAll(OrganizationClaim).Select(claim => claim.Value)];
+
+    /// <summary>The claim type the identity provider issues one of per active membership.</summary>
+    public const string OrganizationClaim = "org";
 
     public static string? CorrelationId(HttpContext context)
         => context.Request.Headers.TryGetValue(CorrelationHeader, out var value) && value.Count == 1

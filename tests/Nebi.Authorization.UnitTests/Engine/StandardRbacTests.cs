@@ -19,7 +19,7 @@ public class StandardRbacTests
 
         Assert.True(result.Allowed);
         Assert.Equal(DecisionReasonCodes.Allowed, result.Reason);
-        Assert.Contains("grant-a-crm-admin", result.Via);
+        Assert.Contains("assignment-a-crm-admin", result.Via);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public class StandardRbacTests
         var fromEitherGroup = _engine.Decide(Ask("user-dato", "org-a", "crm", "crm.customer.list"));
 
         Assert.True(fromAdminGroup.Allowed);
-        Assert.Equal(["grant-a-crm-admin"], fromAdminGroup.Via);
+        Assert.Equal(["assignment-a-crm-admin"], fromAdminGroup.Via);
 
         Assert.True(fromEitherGroup.Allowed);
     }

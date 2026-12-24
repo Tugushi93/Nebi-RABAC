@@ -9,7 +9,7 @@ Feature: Revocation and restoration
     Given the organization administrator of "org-a" is signed in
     And a custom role "Desk" exists in "crm" of "org-a" with permissions "crm.customer.read, crm.customer.update" as "$role"
     And a group "Desk" exists in "crm" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$grant"
+    And role "$role" is assigned to group "$group" in "crm" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "crm" of "org-a"
 
   Scenario: Removing one permission from a role leaves the others in force
@@ -33,7 +33,7 @@ Feature: Revocation and restoration
     Then the role carries no permissions
     When the effective access of "user-bidzina" in "crm" of "org-a" is read
     Then no permissions are held
-    And the effective access reports 1 grant
+    And the effective access reports 1 assignment
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is denied
     And the reason is "no_grant"
@@ -62,7 +62,7 @@ Feature: Revocation and restoration
     And the reason is "no_grant"
     When a gateway asks whether "user-nino" may "crm.customer.update" in "crm" of "org-a"
     Then access is allowed
-    And access is granted through assignment "$grant"
+    And access is granted through assignment "$assignment"
 
   Scenario: Deleting the group revokes the access it carried
     When group "$group" is deleted in "crm" of "org-a"
@@ -106,17 +106,17 @@ Feature: Revocation and restoration
   Scenario: A permission held through two assignments survives losing one of them
     Given a custom role "Second Desk" exists in "crm" of "org-a" with permissions "crm.customer.read" as "$secondRole"
     And a group "Second Desk" exists in "crm" of "org-a" as "$secondGroup"
-    And role "$secondRole" is assigned to group "$secondGroup" in "crm" of "org-a" as "$secondGrant"
+    And role "$secondRole" is assigned to group "$secondGroup" in "crm" of "org-a" as "$secondAssignment"
     And "user-bidzina" is a member of group "$secondGroup" in "crm" of "org-a"
     When a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grant, $secondGrant"
+    And the assignments considered were "$assignment, $secondAssignment"
 
     # One of the two goes. The permission is still held through the other.
     When role "$secondRole" is unassigned from group "$secondGroup" in "crm" of "org-a"
     And a gateway asks whether "user-bidzina" may "crm.customer.read" in "crm" of "org-a"
     Then access is allowed
-    And the assignments considered were "$grant"
+    And the assignments considered were "$assignment"
 
     # The last one goes. Now there is nothing.
     When "user-bidzina" is removed from group "$group" in "crm" of "org-a"
