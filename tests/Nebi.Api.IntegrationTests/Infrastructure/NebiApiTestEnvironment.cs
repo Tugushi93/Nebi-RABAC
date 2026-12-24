@@ -100,14 +100,37 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
             body is null ? null : Json(body));
 
     /// <summary>
-    /// The product and organization an administrative call runs in, as a query string.
+    /// A product-scoped Access Management call.
+    /// </summary>
+    /// <param name="context">
+    /// Which product and organization. The product is the route prefix and the organization is a
+    /// query parameter: a caller chooses the product by choosing the route, and no request field
+    /// can name a different one.
+    /// </param>
+    public HttpRequestMessage AdminCall(
+        HttpMethod method,
+        string route,
+        ProductRoute context,
+        object? body = null,
+        string actor = "user-keti",
+        string organizations = "org-a")
+        => AdminRequest(
+            method,
+            "/api/access-management/" + context.ProductId + route +
+            (context.Query.Length > 0 ? "?" + context.Query : string.Empty),
+            actor,
+            organizations,
+            body is null ? null : Json(body));
+
+    /// <summary>
+    /// The product and organization an administrative call runs in.
     /// </summary>
     /// <remarks>
-    /// Every Access Management route carries the context this way, reads and writes alike, so a
-    /// GET never needs a body to say what it is reading.
+    /// The product used to be a query parameter alongside the organization. It is now the route
+    /// prefix, so the two live in different halves of the URL.
     /// </remarks>
-    public static string Context(string productId, string organizationId, string? extra = null)
-        => $"productId={productId}&organizationId={organizationId}" + (extra is null ? string.Empty : "&" + extra);
+    public static ProductRoute Context(string productId, string organizationId, string? extra = null)
+        => new(productId, $"organizationId={organizationId}" + (extra is null ? string.Empty : "&" + extra));
 
     /// <summary>Asks the decision endpoint over HTTP, exactly as a product gateway does.</summary>
     public async Task<DecisionAnswer> DecideAsync(
@@ -196,3 +219,7 @@ public sealed class NebiApiTestEnvironment : IAsyncLifetime
 
 /// <summary>One answer from the decision endpoint, as a product gateway would read it.</summary>
 public sealed record DecisionAnswer(bool Allowed, string Reason, IReadOnlyList<string> Via);
+
+/// <summary>Which product a call is addressed to, and what else travels in the query.</summary>
+/// <param name="ProductId">Becomes the route prefix: <c>/api/access-management/{ProductId}/...</c>.</param>
+public sealed record ProductRoute(string ProductId, string Query);

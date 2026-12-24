@@ -215,7 +215,7 @@ public class GroupMembershipTests : IAsyncLifetime
     // ---- helpers ---------------------------------------------------------------------------------
 
     /// <summary>The product and organization every one of these operations runs in.</summary>
-    private static string Context() => NebiApiTestEnvironment.Context("crm", "org-a");
+    private static ProductRoute Context() => NebiApiTestEnvironment.Context("crm", "org-a");
 
     /// <summary>The membership collection of one group, as the REST surface addresses it.</summary>
     private static string Members(string groupId) => "/groups/" + groupId + "/members";

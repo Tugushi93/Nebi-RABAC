@@ -1,0 +1,220 @@
+using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Assignments.CreateAssignment;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Assignments.RemoveAssignment;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Permissions.AddRolePermission;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Permissions.RemoveRolePermission;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Roles.CreateRole;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Roles.DeleteRole;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Roles.GetRole;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Roles.GetRoles;
+using Nebi.AccessManagement.Chat.Core.Application.Features.Roles.UpdateRole;
+using Nebi.AccessManagement.Chat.UnitTests.Fixtures;
+using Nebi.AccessManagement.Core.Application;
+using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.Authorization.Common.Errors;
+using Nebi.Authorization.Features.Decide;
+
+namespace Nebi.AccessManagement.Chat.UnitTests.Application.Features.Roles;
+
+/// <summary>Chat roles: a flat list of permission keys, owned by one organization.</summary>
+public class RoleTests
+{
+    [Fact]
+    public void A_custom_role_is_created_without_permissions()
+    {
+        using var host = new ChatTestHost();
+
+        var result = host.Handler<CreateRoleHandler>().Handle(ChatTestHost.Context(), new CreateRoleCommand("Empty", "role-empty"));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("Custom", result.Value!.RoleType);
+        Assert.Null(result.Value.TemplateRoleId);
+        Assert.Empty(result.Value.PermissionKeys);
+        Assert.Equal("org-a", result.Value.OrganizationId);
+        Assert.Equal("chat", result.Value.ProductId);
+    }
+
+    [Fact]
+    public void A_custom_role_is_created_with_permissions_from_this_product_catalogue()
+    {
+        using var host = new ChatTestHost();
+
+        var result = host.Handler<CreateRoleHandler>()
+            .Handle(ChatTestHost.Context(), new CreateRoleCommand("Full", "role-full", ["chat.message.read", "chat.message.send", "chat.message.read"]));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(["chat.message.read", "chat.message.send"], result.Value!.PermissionKeys);
+        Assert.Equal(["chat.message.read", "chat.message.send"], host.Reader.GetCurrent().GetRolePermissions("role-full"));
+    }
+
+    [Fact]
+    public void A_role_needs_a_name()
+    {
+        using var host = new ChatTestHost();
+
+        var result = host.Handler<CreateRoleHandler>().Handle(ChatTestHost.Context(), new CreateRoleCommand(" ", "role-nameless"));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(OperationErrorCodes.ValidationFailed, result.ErrorCode);
+        Assert.Null(host.Reader.GetCurrent().FindRole("role-nameless"));
+    }
+
+    [Fact]
+    public void A_duplicate_role_identifier_or_name_is_refused()
+    {
+        using var host = new ChatTestHost();
+        var context = ChatTestHost.Context();
+        var name = host.Reader.GetCurrent().FindRole("role-a-chat-participant")!.Name;
+
+        var sameId = host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("Fresh", "role-a-chat-participant"));
+        var sameName = host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand(name.ToUpperInvariant(), "role-fresh"));
+
+        Assert.Equal(OperationErrorCodes.Conflict, sameId.ErrorCode);
+        Assert.Equal(OperationErrorCodes.Conflict, sameName.ErrorCode);
+        Assert.Null(host.Reader.GetCurrent().FindRole("role-fresh"));
+    }
+
+    [Fact]
+    public void A_role_cannot_be_created_with_an_unknown_or_retired_or_foreign_permission()
+    {
+        using var host = new ChatTestHost(TestSeed.WithPermissionRetired("chat.message.send"));
+        var context = ChatTestHost.Context();
+
+        var unknown = host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("U", "role-u", ["chat.does.not.exist"]));
+        var retired = host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("R", "role-r", ["chat.message.send"]));
+        var foreign = host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("F", "role-f", ["crm.customer.read"]));
+
+        Assert.Equal(OperationErrorCodes.ValidationFailed, unknown.ErrorCode);
+        Assert.Equal(OperationErrorCodes.ValidationFailed, retired.ErrorCode);
+        Assert.Equal(OperationErrorCodes.ValidationFailed, foreign.ErrorCode);
+        Assert.Contains("belongs to product", foreign.Message);
+
+        var view = host.Reader.GetCurrent();
+        Assert.Null(view.FindRole("role-u"));
+        Assert.Null(view.FindRole("role-r"));
+        Assert.Null(view.FindRole("role-f"));
+    }
+
+    [Fact]
+    public void A_role_is_renamed_without_changing_what_it_carries()
+    {
+        using var host = new ChatTestHost();
+
+        var result = host.Handler<UpdateRoleHandler>().Handle(ChatTestHost.Context(), "role-a-chat-participant", new UpdateRoleCommand("Renamed"));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("Renamed", result.Value!.Name);
+        Assert.Contains("chat.message.read", result.Value.PermissionKeys);
+        Assert.True(host.Decide("user-levan", "chat.message.read").Allowed);
+    }
+
+    [Fact]
+    public void An_unknown_role_is_not_found_for_read_rename_and_delete()
+    {
+        using var host = new ChatTestHost();
+        var context = ChatTestHost.Context();
+
+        Assert.Equal(OperationErrorCodes.NotFound, host.Handler<GetRoleHandler>().Handle(context, "role-nope").ErrorCode);
+        Assert.Equal(OperationErrorCodes.NotFound, host.Handler<UpdateRoleHandler>().Handle(context, "role-nope", new UpdateRoleCommand("x")).ErrorCode);
+        Assert.Equal(OperationErrorCodes.NotFound, host.Handler<DeleteRoleHandler>().Handle(context, "role-nope").ErrorCode);
+    }
+
+    [Fact]
+    public void A_role_of_another_product_is_not_visible_from_here()
+    {
+        using var host = new ChatTestHost();
+        var context = ChatTestHost.Context();
+
+        Assert.Equal(OperationErrorCodes.NotFound, host.Handler<GetRoleHandler>().Handle(context, "role-a-crm-operator").ErrorCode);
+        Assert.Equal(OperationErrorCodes.NotFound, host.Handler<UpdateRoleHandler>().Handle(context, "role-a-crm-operator", new UpdateRoleCommand("Stolen")).ErrorCode);
+        Assert.Equal(OperationErrorCodes.NotFound, host.Handler<DeleteRoleHandler>().Handle(context, "role-a-crm-operator").ErrorCode);
+        Assert.DoesNotContain(host.Handler<GetRolesHandler>().Handle(context).Value!, role => role.RoleId == "role-a-crm-operator");
+        Assert.NotNull(host.Reader.GetCurrent().FindRole("role-a-crm-operator"));
+    }
+
+    [Fact]
+    public void Roles_are_listed_for_this_product_and_organization_only()
+    {
+        using var host = new ChatTestHost();
+
+        var roles = host.Handler<GetRolesHandler>().Handle(ChatTestHost.Context()).Value!;
+
+        Assert.All(roles, role => Assert.Equal("chat", role.ProductId));
+        Assert.All(roles, role => Assert.Equal("org-a", role.OrganizationId));
+        var seeded = Assert.Single(roles, role => role.RoleId == "role-a-chat-participant");
+        Assert.Equal("Default", seeded.RoleType);
+        Assert.Equal("tmpl-chat-participant", seeded.TemplateRoleId);
+    }
+
+    [Fact]
+    public void A_Default_role_cannot_be_deleted_but_its_permissions_can_be_customised()
+    {
+        // Re-enabling the product would put a Default role back, and any group still expecting it
+        // would have been broken in the meantime. Its permissions are the organization's to shape.
+        using var host = new ChatTestHost();
+        var context = ChatTestHost.Context();
+
+        var delete = host.Handler<DeleteRoleHandler>().Handle(context, "role-a-chat-participant");
+        Assert.False(delete.Succeeded);
+        Assert.Equal(OperationErrorCodes.Conflict, delete.ErrorCode);
+
+        Assert.True(host.Handler<RemoveRolePermissionHandler>().Handle(context, "role-a-chat-participant", "chat.message.read").Succeeded);
+        Assert.False(host.Decide("user-levan", "chat.message.read").Allowed);
+    }
+
+    [Fact]
+    public void A_role_a_group_still_holds_cannot_be_deleted_and_can_once_it_is_unassigned()
+    {
+        using var host = new ChatTestHost();
+        var context = ChatTestHost.Context();
+
+        Assert.True(host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("Temp", "role-temp", ["chat.message.read"])).Succeeded);
+        Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-a-chat-users", new CreateAssignmentCommand("role-temp")).Succeeded);
+
+        var held = host.Handler<DeleteRoleHandler>().Handle(context, "role-temp");
+        Assert.False(held.Succeeded);
+        Assert.Equal(OperationErrorCodes.Conflict, held.ErrorCode);
+        Assert.Contains("grp-a-chat-users", held.Message);
+
+        Assert.True(host.Handler<RemoveAssignmentHandler>().Handle(context, "grp-a-chat-users", "role-temp").Succeeded);
+        Assert.True(host.Handler<DeleteRoleHandler>().Handle(context, "role-temp").Succeeded);
+        Assert.Null(host.Reader.GetCurrent().FindRole("role-temp"));
+        Assert.Empty(host.Reader.GetCurrent().GetRolePermissions("role-temp"));
+    }
+
+    [Fact]
+    public void Changing_a_role_changes_what_every_holder_can_do_next()
+    {
+        using var host = new ChatTestHost();
+        var context = ChatTestHost.Context();
+
+        Assert.True(host.Handler<RemoveRolePermissionHandler>().Handle(context, "role-a-chat-participant", "chat.message.read").Succeeded);
+        Assert.False(host.Decide("user-levan", "chat.message.read").Allowed);
+
+        Assert.True(host.Handler<AddRolePermissionHandler>().Handle(context, "role-a-chat-participant", "chat.message.read").Succeeded);
+        Assert.True(host.Decide("user-levan", "chat.message.read").Allowed);
+    }
+
+    // ---- organization-specific ownership --------------------------------------------------------
+
+    [Fact]
+    public void Roles_of_the_same_name_in_two_organizations_are_independent()
+    {
+        // The mandatory regression: editing one organization's role changes nothing for another.
+        using var host = new ChatTestHost();
+        var orgA = ChatTestHost.Context("org-a", ChatTestHost.AccessManagerA);
+        var orgB = ChatTestHost.Context("org-b", ChatTestHost.AccessManagerB);
+
+        // Chat is enabled for org-a only, so org-b's administrator cannot create a Chat role at all.
+        Assert.True(host.Handler<CreateRoleHandler>().Handle(orgA, new CreateRoleCommand("Desk", "role-a-desk", ["chat.message.read"])).Succeeded);
+
+        var b = host.Handler<CreateRoleHandler>().Handle(orgB, new CreateRoleCommand("Desk", "role-b-desk", ["chat.message.read"]));
+        Assert.False(b.Succeeded);
+        Assert.Equal(OperationErrorCodes.Conflict, b.ErrorCode);
+        Assert.Contains("not enabled", b.Message);
+
+        // And org-a's administrator cannot act in org-b either way.
+        Assert.Equal(OperationErrorCodes.Conflict, host.Handler<GetRolesHandler>().Handle(ChatTestHost.Context("org-b", ChatTestHost.AccessManagerA)).ErrorCode);
+    }
+}

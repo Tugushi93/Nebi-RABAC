@@ -14,7 +14,7 @@ namespace Nebi.AccessManagement.Core.Domain.Services;
 /// The stored name keeps the capitalisation it was given. Only the comparison is normalised.
 /// </para>
 /// </remarks>
-internal static class DisplayNames
+public static class DisplayNames
 {
     /// <summary>The form a name is compared in. Never stored.</summary>
     public static string Normalize(string? name) => name?.Trim() ?? string.Empty;

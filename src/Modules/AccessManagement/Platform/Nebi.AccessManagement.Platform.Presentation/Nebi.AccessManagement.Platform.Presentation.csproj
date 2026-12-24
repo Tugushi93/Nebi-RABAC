@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.AccessManagement.Platform.Presentation</RootNamespace>
+  </PropertyGroup>
+
+  <!-- One controller, calling the platform's use cases. It references Core and nothing else. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Nebi.AccessManagement.Platform.Core\Nebi.AccessManagement.Platform.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

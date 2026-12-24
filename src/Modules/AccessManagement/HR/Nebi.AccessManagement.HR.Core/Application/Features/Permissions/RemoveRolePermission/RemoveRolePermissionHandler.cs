@@ -1,0 +1,57 @@
+using Nebi.AccessManagement.HR.Core.Application.Abstractions;
+using Nebi.AccessManagement.Core.Application;
+using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.Core.Domain.Services;
+using Nebi.AccessManagement.HR.Core.Application;
+using Nebi.AccessManagement.HR.Core.Application.Features.Permissions;
+
+namespace Nebi.AccessManagement.HR.Core.Application.Features.Permissions.RemoveRolePermission;
+
+/// <summary>Takes a permission key off a HR role.</summary>
+public sealed class RemoveRolePermissionHandler
+{
+    private readonly AccessContextGuard _guard;
+    private readonly IAccessConfigurationStore _store;
+
+    public RemoveRolePermissionHandler(AccessContextGuard guard, IAccessConfigurationStore store)
+    {
+        _guard = guard;
+        _store = store;
+    }
+
+    public OperationResult Handle(HrRequestContext context, string roleId, string permissionKey)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var guard = _guard.Require(context, AdministrativePermissions.PermissionManage);
+        if (!guard.Succeeded)
+        {
+            return guard;
+        }
+
+        var view = guard.Value!;
+        var role = view.FindRole(roleId);
+
+        if (role is null || !RoleOwnership.BelongsTo(role, context))
+        {
+            return OperationResult.NotFound("Role", roleId);
+        }
+
+        if (!view.GetRolePermissions(roleId).Any(key => Identifiers.Same(key, permissionKey)))
+        {
+            return OperationResult.NotFound("Role permission", permissionKey);
+        }
+
+        // Revocation takes effect for the next decision: the published configuration no longer
+        // carries the key, and nothing caches the old one.
+        return _store.Commit(context.ToCommitContext(), draft =>
+        {
+            draft.RolePermissions.RemoveAll(link =>
+                Identifiers.Same(link.RoleId, roleId) && Identifiers.Same(link.PermissionKey, permissionKey));
+
+            return MutationOutcome.Changed(new AuditEntry(
+                "role.permission.removed", nameof(RolePermission), roleId, PreviousValue: permissionKey));
+        });
+    }
+}

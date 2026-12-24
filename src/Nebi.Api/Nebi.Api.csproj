@@ -18,15 +18,32 @@
   </ItemGroup>
 
   <!--
-    The composition root references every module layer. It is the only project that does: the
-    modules reference their own Core and nothing of each other except the documented public
-    contracts.
+    The composition root is the only project that references every module. Within a module,
+    Presentation and Infrastructure reference their own Core and nothing else; a Core references
+    the shared configuration model and nothing else; the platform's Infrastructure and each
+    product's Infrastructure reference the Authorization engine to answer administrative rights in
+    process. Nothing references a sibling product.
   -->
   <ItemGroup>
     <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
-    <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Infrastructure\Nebi.AccessManagement.Infrastructure.csproj" />
-    <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Presentation\Nebi.AccessManagement.Presentation.csproj" />
     <ProjectReference Include="..\Modules\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
+
+    <ProjectReference Include="..\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Core\Nebi.AccessManagement.Platform.Core.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Infrastructure\Nebi.AccessManagement.Platform.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Presentation\Nebi.AccessManagement.Platform.Presentation.csproj" />
+
+    <!-- Products. Three lines per product this deployment has. -->
+    <ProjectReference Include="..\Modules\AccessManagement\HR\Nebi.AccessManagement.HR.Core\Nebi.AccessManagement.HR.Core.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\HR\Nebi.AccessManagement.HR.Infrastructure\Nebi.AccessManagement.HR.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\HR\Nebi.AccessManagement.HR.Presentation\Nebi.AccessManagement.HR.Presentation.csproj" />
+
+    <ProjectReference Include="..\Modules\AccessManagement\CRM\Nebi.AccessManagement.CRM.Core\Nebi.AccessManagement.CRM.Core.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\CRM\Nebi.AccessManagement.CRM.Infrastructure\Nebi.AccessManagement.CRM.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\CRM\Nebi.AccessManagement.CRM.Presentation\Nebi.AccessManagement.CRM.Presentation.csproj" />
+
+    <ProjectReference Include="..\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Core\Nebi.AccessManagement.Chat.Core.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Infrastructure\Nebi.AccessManagement.Chat.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Presentation\Nebi.AccessManagement.Chat.Presentation.csproj" />
   </ItemGroup>
 
 </Project>

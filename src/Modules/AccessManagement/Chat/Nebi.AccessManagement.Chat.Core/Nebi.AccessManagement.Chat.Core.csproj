@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.AccessManagement.Chat.Core</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Chat's use cases and domain rules, and the ports it needs implemented. It references the
+    shared configuration model that the Authorization engine pins, and nothing else: no transport,
+    no persistence, no platform, no other product.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.AccessManagement.Chat.Infrastructure" />
+    <InternalsVisibleTo Include="Nebi.AccessManagement.Chat.Presentation" />
+    <InternalsVisibleTo Include="Nebi.Api" />
+    <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
+  </ItemGroup>
+
+</Project>

@@ -415,11 +415,18 @@ public sealed class AccessManagementSteps
 
     [When("the audit of {string} in {string} is read")]
     public async Task WhenTheAuditIsRead(string productId, string organization)
-        => _state.LastResponse = await _state.Client.AccessAsync(
-            HttpMethod.Get,
-            "/audit",
-            _state.Token,
-            NebiClient.Context(productId, _state.Resolve(organization), "take=50"));
+        => _state.LastResponse = productId == "access"
+            // The access product has no product surface: it is platform-managed, and its history is
+            // read through the platform audit, filtered to the organization and product asked about.
+            ? await _state.Client.PlatformAsync(
+                HttpMethod.Get,
+                $"/audit?organizationId={Uri.EscapeDataString(_state.Resolve(organization))}&productId=access&take=50",
+                _state.Token)
+            : await _state.Client.AccessAsync(
+                HttpMethod.Get,
+                "/audit",
+                _state.Token,
+                NebiClient.Context(productId, _state.Resolve(organization), "take=50"));
 
     /// <summary>
     /// Checks the role just read against the product's own permission catalog.

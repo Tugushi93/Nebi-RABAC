@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization.Metadata;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace Nebi.Api.OpenApi;
@@ -31,6 +33,13 @@ public static class OpenApiConfiguration
 
         services.AddOpenApi(DocumentName, options =>
         {
+            // HR, CRM and Chat each own a CreateGroupCommand and a GroupResponse. They are
+            // genuinely different types in different assemblies, and the default reference id is
+            // the short type name, so three distinct schemas would collide on one name and two of
+            // them would silently be dropped. Qualifying by the owning module keeps them apart
+            // and makes a generated client name them the way the code does.
+            options.CreateSchemaReferenceId = type => ModuleQualifiedSchemaId(type);
+
             options.AddDocumentTransformer((document, _, _) =>
             {
                 document.Info = new OpenApiInfo
@@ -156,5 +165,45 @@ public static class OpenApiConfiguration
 
         return app;
     }
+
+    /// <summary>
+    /// A schema reference id that is unique across the product modules.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The default is the short type name, which is exactly what three product modules holding a
+    /// type of the same name cannot have. The module segment of the namespace is prefixed
+    /// instead, so <c>Nebi.AccessManagement.HR...GroupResponse</c> becomes <c>HrGroupResponse</c>
+    /// and the CRM one becomes <c>CrmGroupResponse</c>.
+    /// </para>
+    /// <para>
+    /// Types outside Access Management, and the shared contracts in the kernel, keep their plain
+    /// name: there is only one of each, and renaming them would churn every generated client for
+    /// no benefit.
+    /// </para>
+    /// </remarks>
+    internal static string? ModuleQualifiedSchemaId(JsonTypeInfo type)
+    {
+        var name = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+
+        if (name is null)
+        {
+            return null;
+        }
+
+        var module = ModuleOf(type.Type.Namespace);
+
+        return module is null ? name : module + name;
+    }
+
+    /// <summary>The owning product module of a namespace, or null when it is not a product one.</summary>
+    private static string? ModuleOf(string? ns) => ns switch
+    {
+        null => null,
+        _ when ns.StartsWith("Nebi.AccessManagement.HR", StringComparison.Ordinal) => "Hr",
+        _ when ns.StartsWith("Nebi.AccessManagement.CRM", StringComparison.Ordinal) => "Crm",
+        _ when ns.StartsWith("Nebi.AccessManagement.Chat", StringComparison.Ordinal) => "Chat",
+        _ => null
+    };
 
 }

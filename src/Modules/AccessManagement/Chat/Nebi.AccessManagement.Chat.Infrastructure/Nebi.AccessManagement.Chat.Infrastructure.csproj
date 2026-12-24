@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.AccessManagement.Chat.Infrastructure</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Implements Chat's ports: the adapters onto the Authorization engine and the seed rows Chat owns. It references the engine so that administrative rights and
+    effective permissions are answered in process, never through a gateway this module configures.
+    It references no other product and not the platform.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Nebi.AccessManagement.Chat.Core\Nebi.AccessManagement.Chat.Core.csproj" />
+    <ProjectReference Include="..\..\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\..\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
+  </ItemGroup>
+
+</Project>

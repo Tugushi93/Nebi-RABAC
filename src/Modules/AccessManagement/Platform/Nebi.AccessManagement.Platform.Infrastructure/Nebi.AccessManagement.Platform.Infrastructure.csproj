@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Nebi.AccessManagement.Platform.Infrastructure</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Implements the platform's ports. It is the one Infrastructure assembly that owns the
+    configuration store, because there is exactly one configuration and the Authorization engine
+    reads it. It references the engine so that administrative rights and effective permissions are
+    answered in process, never through a gateway this module configures.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\Nebi.AccessManagement.Platform.Core\Nebi.AccessManagement.Platform.Core.csproj" />
+    <ProjectReference Include="..\..\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\..\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
+    <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

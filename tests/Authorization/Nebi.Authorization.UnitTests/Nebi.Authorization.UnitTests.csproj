@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Nebi.Authorization.UnitTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <!--
+    The engine is exercised over the real store, which the platform's infrastructure owns, and over
+    the real development seed, which each product's infrastructure contributes. The product
+    references exist for their seed rows only: the engine itself references nothing but the
+    shared configuration model.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\..\src\Modules\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Core\Nebi.AccessManagement.Platform.Core.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Infrastructure\Nebi.AccessManagement.Platform.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\AccessManagement\HR\Nebi.AccessManagement.HR.Infrastructure\Nebi.AccessManagement.HR.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\AccessManagement\CRM\Nebi.AccessManagement.CRM.Infrastructure\Nebi.AccessManagement.CRM.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Infrastructure\Nebi.AccessManagement.Chat.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

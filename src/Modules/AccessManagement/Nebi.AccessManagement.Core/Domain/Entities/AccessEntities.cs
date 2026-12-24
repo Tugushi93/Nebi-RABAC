@@ -286,7 +286,11 @@ public sealed record Assignment(
     string GroupId,
     string RoleId);
 
-/// <summary>One scope row of one assignment. HR only.</summary>
+/// <summary>One scope row of one assignment. Scoped RBAC products only.</summary>
+/// <remarks>
+/// Which kinds a row may carry is not decided here. It is whatever the product's registered
+/// integration declares, so adding a second scope-bearing product needs no change to this type.
+/// </remarks>
 public sealed record AssignmentScope(
     string AssignmentScopeId,
     string AssignmentId,

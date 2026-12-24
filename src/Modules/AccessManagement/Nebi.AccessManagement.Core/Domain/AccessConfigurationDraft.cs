@@ -17,7 +17,7 @@ namespace Nebi.AccessManagement.Core.Domain;
 /// published configuration untouched, so a half-applied change is not representable.
 /// </para>
 /// </remarks>
-internal sealed class AccessConfigurationDraft
+public sealed class AccessConfigurationDraft
 {
     public AccessConfigurationDraft(AccessConfigurationTables tables)
     {

@@ -19,7 +19,7 @@ namespace Nebi.AccessManagement.Core.Domain.Ports;
 /// copy to keep in step.
 /// </para>
 /// </remarks>
-internal interface IAccessConfigurationStore
+public interface IAccessConfigurationStore
 {
     /// <summary>The current configuration. Never changes once returned.</summary>
     AccessConfigurationView Read();
@@ -49,7 +49,7 @@ public sealed record CommitContext(
 /// The audit entry for a successful change. Required on success: a configuration change that
 /// left no administrative trace is not a change this system is willing to make.
 /// </param>
-internal sealed record MutationOutcome(OperationResult Result, AuditEntry? Audit)
+public sealed record MutationOutcome(OperationResult Result, AuditEntry? Audit)
 {
     public static MutationOutcome Changed(AuditEntry audit) => new(OperationResult.Success(), audit);
 
@@ -59,7 +59,7 @@ internal sealed record MutationOutcome(OperationResult Result, AuditEntry? Audit
 /// <summary>The description of one change, written into the audit history by the store.</summary>
 /// <param name="PreviousValue">Absent for a creation.</param>
 /// <param name="NewValue">Absent for a deletion.</param>
-internal sealed record AuditEntry(
+public sealed record AuditEntry(
     string Action,
     string EntityType,
     string EntityId,

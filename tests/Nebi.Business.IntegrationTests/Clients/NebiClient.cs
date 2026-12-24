@@ -63,13 +63,11 @@ public sealed class NebiClient : IDisposable
     // ---- access management ---------------------------------------------------------------------
 
     /// <summary>
-    /// An Access Management call.
+    /// A cross-product Access Management call.
     /// </summary>
-    /// <param name="route">The path under <c>/api/access-management</c>, such as "/groups/grp-x".</param>
-    /// <param name="query">
-    /// The context and any other query parameters. Build it with <see cref="Context"/>: every
-    /// route carries <c>productId</c> and <c>organizationId</c> that way, reads and writes alike,
-    /// so no GET ever needs a body.
+    /// <param name="route">
+    /// The path under <c>/api/access-management</c>, such as "/context" or "/products". Only the
+    /// routes that belong to no single product go through this overload.
     /// </param>
     public Task<NebiResponse> AccessAsync(
         HttpMethod method,
@@ -78,6 +76,23 @@ public sealed class NebiClient : IDisposable
         string query = "",
         object? body = null)
         => SendAsync(method, AccessManagement + route + Suffix(query), token, body);
+
+    /// <summary>
+    /// A product-scoped Access Management call.
+    /// </summary>
+    /// <param name="route">The path under the product prefix, such as "/groups/grp-x".</param>
+    /// <param name="context">
+    /// Which product and organization. The product goes in the path and the organization in the
+    /// query, which is the contract the API states: a caller chooses the product by choosing the
+    /// route, and there is no request field that could name a different one.
+    /// </param>
+    public Task<NebiResponse> AccessAsync(
+        HttpMethod method,
+        string route,
+        string? token,
+        ProductRoute context,
+        object? body = null)
+        => SendAsync(method, AccessManagement + "/" + context.ProductId + route + Suffix(context.Query), token, body);
 
     // ---- platform ------------------------------------------------------------------------------
 
@@ -144,10 +159,17 @@ public sealed class NebiClient : IDisposable
 
     // ---- plumbing --------------------------------------------------------------------------------
 
-    /// <summary>The product and organization an administrative call runs in, as a query string.</summary>
-    public static string Context(string productId, string organizationId, string? extra = null)
-        => $"productId={Uri.EscapeDataString(productId)}&organizationId={Uri.EscapeDataString(organizationId)}" +
-           (extra is null ? string.Empty : "&" + extra);
+    /// <summary>The product and organization an administrative call runs in.</summary>
+    /// <remarks>
+    /// The product used to be a query parameter alongside the organization. It is now the route
+    /// prefix, so the two live in different halves of the URL and this is what keeps the step
+    /// definitions from having to know which is which.
+    /// </remarks>
+    public static ProductRoute Context(string productId, string organizationId, string? extra = null)
+        => new(
+            productId,
+            $"organizationId={Uri.EscapeDataString(organizationId)}" +
+            (extra is null ? string.Empty : "&" + extra));
 
     private static string Suffix(string query) => query.Length > 0 ? "?" + query : string.Empty;
 
@@ -172,6 +194,10 @@ public sealed class NebiClient : IDisposable
 
     public void Dispose() => _http.Dispose();
 }
+
+/// <summary>Which product a call is addressed to, and what else travels in the query.</summary>
+/// <param name="ProductId">Becomes the route prefix: <c>/api/access-management/{ProductId}/...</c>.</param>
+public sealed record ProductRoute(string ProductId, string Query);
 
 /// <summary>
 /// One answer from the decision endpoint.

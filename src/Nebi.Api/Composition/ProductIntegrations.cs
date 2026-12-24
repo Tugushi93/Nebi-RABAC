@@ -1,0 +1,100 @@
+using Nebi.AccessManagement.Chat.Core.Domain;
+using Nebi.AccessManagement.Chat.Core.Domain.Catalog;
+using Nebi.AccessManagement.Chat.Infrastructure.Seed;
+using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.CRM.Core.Domain;
+using Nebi.AccessManagement.CRM.Core.Domain.Catalog;
+using Nebi.AccessManagement.CRM.Infrastructure.Seed;
+using Nebi.AccessManagement.HR.Core.Domain;
+using Nebi.AccessManagement.HR.Core.Domain.Catalog;
+using Nebi.AccessManagement.HR.Infrastructure.Integrations;
+using Nebi.AccessManagement.HR.Infrastructure.Seed;
+using Nebi.AccessManagement.Platform.Core.Application.Integrations;
+
+namespace Nebi.Api.Composition;
+
+/// <summary>
+/// Wires what each product declares about itself into the contracts the platform consumes.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The platform owns the integration contracts, because the platform is the consumer: it is the
+/// one that validates a product's catalogue at startup, composes the development seed and reports
+/// a product's supported scope kinds in the administrative context. A product does not reference
+/// the platform to satisfy them; it states its facts in its own types, and this file, in the one
+/// assembly that references both sides, adapts one to the other.
+/// </para>
+/// <para>
+/// That is what keeps a product buildable, and sellable, without the platform's source. The price
+/// is this file: one short adapter per declaration, and one line per product below. A deployment
+/// without a product deletes its lines here and its project references, and nothing else moves.
+/// </para>
+/// <para>
+/// There is no scanning. Every product this deployment has is named, once, in
+/// <see cref="AddProductIntegrations"/>.
+/// </para>
+/// </remarks>
+internal static class ProductIntegrations
+{
+    public static IServiceCollection AddProductIntegrations(this IServiceCollection services)
+    {
+        // HR: the one Scoped RBAC product, so the one with a reach to declare.
+        services.AddSingleton<IProductScopeIntegration>(new ScopeIntegration(new HrScopeIntegration()));
+        services.AddSingleton<IProductCatalogContribution>(new Catalogue(
+            HrProduct.Id,
+            HrPermissionCatalog.All.Select(permission => new ProductPermissionDefinition(
+                permission.PermissionKey, permission.TargetDimension, permission.Status)),
+            HrDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
+                template.TemplateRoleId, template.Name, template.PermissionKeys))));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(HrSeedData.Tables));
+
+        // CRM: Standard RBAC. No scope integration, because it has nothing a reach could be
+        // expressed over, and that absence is what the platform reads as "no scope here".
+        services.AddSingleton<IProductCatalogContribution>(new Catalogue(
+            CrmProduct.Id,
+            CrmPermissionCatalog.All.Select(permission => new ProductPermissionDefinition(
+                permission.PermissionKey, permission.TargetDimension, permission.Status)),
+            CrmDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
+                template.TemplateRoleId, template.Name, template.PermissionKeys))));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(CrmSeedData.Tables));
+
+        // Chat: Standard RBAC, as CRM.
+        services.AddSingleton<IProductCatalogContribution>(new Catalogue(
+            ChatProduct.Id,
+            ChatPermissionCatalog.All.Select(permission => new ProductPermissionDefinition(
+                permission.PermissionKey, permission.TargetDimension, permission.Status)),
+            ChatDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
+                template.TemplateRoleId, template.Name, template.PermissionKeys))));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(ChatSeedData.Tables));
+
+        return services;
+    }
+
+    /// <summary>HR's declared reach, as the platform's scope integration.</summary>
+    private sealed class ScopeIntegration(HrScopeIntegration declaration) : IProductScopeIntegration
+    {
+        public string ProductId => declaration.ProductId;
+
+        public IReadOnlySet<ScopeKind> SupportedScopeKinds => declaration.SupportedScopeKinds;
+    }
+
+    /// <summary>A product's permission keys and Default Role templates, as the platform's catalogue contribution.</summary>
+    private sealed class Catalogue(
+        string productId,
+        IEnumerable<ProductPermissionDefinition> permissions,
+        IEnumerable<ProductRoleTemplateDefinition> roleTemplates) : IProductCatalogContribution
+    {
+        public string ProductId { get; } = productId;
+
+        public IReadOnlyList<ProductPermissionDefinition> Permissions { get; } = [.. permissions];
+
+        public IReadOnlyList<ProductRoleTemplateDefinition> RoleTemplates { get; } = [.. roleTemplates];
+    }
+
+    /// <summary>A product's development seed rows, as the platform's seed contribution.</summary>
+    private sealed class Seed(AccessConfigurationTables tables) : IAccessConfigurationSeedContribution
+    {
+        public AccessConfigurationTables Tables { get; } = tables;
+    }
+}

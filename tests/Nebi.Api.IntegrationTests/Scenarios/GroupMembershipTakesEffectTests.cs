@@ -33,8 +33,8 @@ namespace Nebi.Api.IntegrationTests.Scenarios;
 public class GroupMembershipTakesEffectTests : IAsyncLifetime
 {
     private const string CrmOperators = "grp-a-crm-operators";
-    private const string Members = "/api/access-management/groups";
-    private const string Context = "?productId=crm&organizationId=org-a";
+    private const string Members = "/api/access-management/crm/groups";
+    private const string Context = "?organizationId=org-a";
 
     private readonly DevelopmentIdentityTestEnvironment _environment = new();
 
