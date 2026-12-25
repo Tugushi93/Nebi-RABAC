@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.Tikito.Core.Domain;
 using Nebi.AccessManagement.Tikito.Core.Domain.Catalog;
 using Nebi.AccessManagement.Tikito.UnitTests.Fixtures;

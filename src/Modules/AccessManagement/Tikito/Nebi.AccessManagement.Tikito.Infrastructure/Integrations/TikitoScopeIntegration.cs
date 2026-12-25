@@ -1,5 +1,5 @@
 using Nebi.AccessManagement.Tikito.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.Tikito.Core.Domain.Services;
 
 namespace Nebi.AccessManagement.Tikito.Infrastructure.Integrations;

@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Nebi.AccessManagement.Core.Application;
+using Nebi.AccessManagement.MockData.Application;
 
 namespace Nebi.AccessManagement.HR.Presentation;
 

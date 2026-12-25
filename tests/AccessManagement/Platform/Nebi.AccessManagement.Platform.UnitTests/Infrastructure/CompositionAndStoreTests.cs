@@ -1,7 +1,7 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.Domain.Ports;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Ports;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.AccessManagement.Platform.UnitTests.Fixtures;
 

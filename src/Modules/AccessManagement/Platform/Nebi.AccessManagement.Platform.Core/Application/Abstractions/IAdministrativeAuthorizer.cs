@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Application;
+using Nebi.AccessManagement.MockData.Application;
 
 namespace Nebi.AccessManagement.Platform.Core.Application.Abstractions;
 

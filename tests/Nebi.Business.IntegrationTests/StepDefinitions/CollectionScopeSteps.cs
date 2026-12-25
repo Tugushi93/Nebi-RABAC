@@ -35,6 +35,11 @@ public sealed class CollectionScopeSteps
         => _state.LastScope = await _state.Client.ResolveScopeAsync(
             _state.Resolve(userId), _state.Resolve(organization), productId, permissionKey);
 
+    [When("a product service resolves with the service token {string} the scope of {string} for {string} in {string} of {string}")]
+    public async Task WhenTheScopeIsResolvedWithAServiceToken(string serviceToken, string userId, string permissionKey, string productId, string organization)
+        => _state.LastScope = await _state.Client.ResolveScopeAsync(
+            _state.Resolve(userId), _state.Resolve(organization), productId, permissionKey, serviceToken: serviceToken);
+
     [When("a product service resolves the scope with no permission key for {string} in {string} of {string}")]
     public async Task WhenTheScopeIsResolvedWithoutAKey(string userId, string productId, string organization)
         => _state.LastScope = await _state.Client.ResolveScopeAsync(

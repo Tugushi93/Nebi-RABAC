@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.Business.IntegrationTests.Clients;
 
 namespace Nebi.Business.IntegrationTests.Fixtures;

@@ -1,5 +1,5 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using Nebi.AccessManagement.Core.Application;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using Nebi.AccessManagement.MockData.Application;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Organizations.CreateOrganization;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Organizations.GetAdministrableOrganizations;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Organizations.GetOrganization;

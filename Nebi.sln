@@ -11,7 +11,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Modules", "Modules", "{EC44
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "AccessManagement", "AccessManagement", "{1DEA81FE-DA58-7915-4023-82D253C0B74D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nebi.AccessManagement.Core", "src\Modules\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj", "{57CA84CB-9A4B-4A73-BCF0-5DBDD0EA4AAF}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nebi.AccessManagement.MockData", "src\Modules\AccessManagement\Nebi.AccessManagement.MockData\Nebi.AccessManagement.MockData.csproj", "{57CA84CB-9A4B-4A73-BCF0-5DBDD0EA4AAF}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Authorization", "Authorization", "{F42B3E00-4F73-8B85-4DDB-8C5A8165D620}"
 EndProject

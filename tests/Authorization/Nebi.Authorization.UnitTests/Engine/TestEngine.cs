@@ -2,7 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nebi.AccessManagement.Chat.Infrastructure.Seed;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.CRM.Infrastructure.Seed;
 using Nebi.AccessManagement.HR.Infrastructure.Seed;
 using Nebi.AccessManagement.Tikito.Infrastructure.Seed;

@@ -2,7 +2,7 @@ using Nebi.Authorization.Common.Errors;
 using Nebi.Authorization.Features.Decide;
 using Nebi.Authorization.UnitTests.Builders;
 using static Nebi.Authorization.UnitTests.Builders.Scenarios;
-using AmEntities = Nebi.AccessManagement.Core.Domain.Entities;
+using AmEntities = Nebi.AccessManagement.MockData.Domain.Entities;
 
 namespace Nebi.Authorization.UnitTests.Engine;
 
@@ -78,6 +78,25 @@ public class DefensiveBranchTests
 
         Assert.False(result.Allowed);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, result.Reason);
+    }
+
+    [Fact]
+    public void A_directory_group_row_naming_another_organizations_group_reaches_nobody_even_if_the_directory_lists_the_target()
+    {
+        var snapshot = new StubSnapshot
+        {
+            Employees = { (Finance1, OrgA, null) },
+            DirectoryGroups = { DgFinanceB },
+            DirectoryGroupOrganizations = { [DgFinanceB] = OrgB },
+            DirectoryMembers = { (DgFinanceB, Finance1) }
+        };
+        var carrying = Carrying(EmployeeUpdate, new AuthorizationScopeRow("s1", ScopeKind.DirectoryGroup, DgFinanceB));
+
+        var result = ScopeEvaluator.Evaluate(snapshot, Input(EmployeeUpdate, "Person", Finance1), PersonPermission, [carrying]);
+
+        Assert.False(result.Allowed);
+        Assert.Equal(DecisionReasonCodes.TargetOutsideScope, result.Reason);
+        Assert.False(ScopeEvaluator.HasApplicableScope(snapshot, carrying, ScopeDimension.Person));
     }
 
     [Fact]
@@ -243,7 +262,13 @@ public class DefensiveBranchTests
         public AuthorizationBrand? FindBrand(string brandId)
             => Brands.Where(brand => brand.Id == brandId).Select(brand => new AuthorizationBrand(brand.Id, brand.OrganizationId)).FirstOrDefault();
 
-        public bool DirectoryGroupExists(string directoryGroupId) => DirectoryGroups.Contains(directoryGroupId);
+        public AuthorizationDirectoryGroup? FindDirectoryGroup(string directoryGroupId)
+            => DirectoryGroups.Contains(directoryGroupId)
+                ? new AuthorizationDirectoryGroup(directoryGroupId, DirectoryGroupOrganizations.TryGetValue(directoryGroupId, out var organizationId) ? organizationId : OrgA)
+                : null;
+
+        /// <summary>Groups owned by somebody other than org-a, for the cross-organization branches.</summary>
+        public Dictionary<string, string> DirectoryGroupOrganizations { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public bool IsDirectoryGroupMember(string directoryGroupId, string employeeId) => DirectoryMembers.Contains((directoryGroupId, employeeId));
 

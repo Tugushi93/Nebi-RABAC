@@ -144,7 +144,7 @@ public class DirectoryHierarchyTests
     {
         // The directory also publishes an ad-hoc group holding one person from Finance and one from Sales.
         var engine = Hierarchy()
-            .DirectoryGroup("dg-task-force", OrgH, Nebi.AccessManagement.Core.Domain.Entities.DirectoryGroupKind.Group, EmployeeOf("payroll"), EmployeeOf("domestic"))
+            .DirectoryGroup("dg-task-force", OrgH, Nebi.AccessManagement.MockData.Domain.Entities.DirectoryGroupKind.Group, EmployeeOf("payroll"), EmployeeOf("domestic"))
             .Assign("asg-h", HierarchyGroup, UpdaterRole, GroupRow("dg-task-force"))
             .Engine();
 
@@ -169,7 +169,7 @@ public class DirectoryHierarchyTests
     public void An_empty_directory_group_reaches_nobody_and_is_not_no_scope_row()
     {
         var engine = Hierarchy()
-            .DirectoryGroup("dg-empty", OrgH, Nebi.AccessManagement.Core.Domain.Entities.DirectoryGroupKind.Group)
+            .DirectoryGroup("dg-empty", OrgH, Nebi.AccessManagement.MockData.Domain.Entities.DirectoryGroupKind.Group)
             .Assign("asg-h", HierarchyGroup, UpdaterRole, GroupRow("dg-empty"))
             .Engine();
 
@@ -234,7 +234,7 @@ public class DirectoryHierarchyTests
         // and are in any case outside the organization.
         var engine = Hierarchy()
             .Department("dept-b-finance", OrgB).Employee("emp-b-finance", OrgB, "dept-b-finance")
-            .DirectoryGroup("dg-b-finance", OrgB, Nebi.AccessManagement.Core.Domain.Entities.DirectoryGroupKind.OrganizationalUnit, "emp-b-finance")
+            .DirectoryGroup("dg-b-finance", OrgB, Nebi.AccessManagement.MockData.Domain.Entities.DirectoryGroupKind.OrganizationalUnit, "emp-b-finance")
             .Assign("asg-h", HierarchyGroup, UpdaterRole, GroupRow(Unit("finance")))
             .Engine();
 
@@ -304,21 +304,21 @@ public class DirectoryHierarchyTests
         var membershipOff = Engine.TestEngine.Create(tables with
         {
             OrganizationMemberships = [.. tables.OrganizationMemberships.Select(membership =>
-                membership.UserId == Manager ? membership with { Status = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled } : membership)]
+                membership.UserId == Manager ? membership with { Status = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled } : membership)]
         });
         Assert.Equal(DecisionReasonCodes.OrganizationNotAMember, membershipOff.Person(Manager, OrgA, Hr, EmployeeUpdate, Finance1).Reason);
 
         var organizationOff = Engine.TestEngine.Create(tables with
         {
             Organizations = [.. tables.Organizations.Select(organization =>
-                organization.OrganizationId == OrgA ? organization with { Status = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled } : organization)]
+                organization.OrganizationId == OrgA ? organization with { Status = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled } : organization)]
         });
         Assert.Equal(DecisionReasonCodes.OrganizationDisabled, organizationOff.Person(Manager, OrgA, Hr, EmployeeUpdate, Finance1).Reason);
 
         var userOff = Engine.TestEngine.Create(tables with
         {
             Users = [.. tables.Users.Select(user =>
-                user.UserId == Manager ? user with { Status = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled } : user)]
+                user.UserId == Manager ? user with { Status = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled } : user)]
         });
         Assert.Equal(DecisionReasonCodes.UserDisabled, userOff.Person(Manager, OrgA, Hr, EmployeeUpdate, Finance1).Reason);
     }

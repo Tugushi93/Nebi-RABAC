@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Application;
+using Nebi.AccessManagement.MockData.Application;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Audit.GetPlatformAudit;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationProducts.EnableOrganizationProduct;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Organizations.CreateOrganization;

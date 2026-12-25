@@ -1,7 +1,7 @@
 using Nebi.AccessManagement.Platform.Core.Application.Abstractions;
 using Microsoft.Extensions.Logging;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Ports;
 using Nebi.Authorization.Features.Decide;
 
 namespace Nebi.AccessManagement.Platform.Infrastructure.Authorization;

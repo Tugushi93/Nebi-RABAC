@@ -1,8 +1,8 @@
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.Domain.Ports;
-using Nebi.AccessManagement.Core.Domain.Services;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Ports;
+using Nebi.AccessManagement.MockData.Domain.Services;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationProducts;
 using Nebi.AccessManagement.Platform.Core.Domain.Services;
 
@@ -55,6 +55,23 @@ internal static class OrganizationProductWriter
 
         var existing = view.FindOrganizationProduct(organizationId, productId);
 
+        // Already in the requested state: nothing to change and nothing to record. A second
+        // "switch off" must not write a second audit entry, and a second "switch on" must not
+        // either — unless a Default role template has appeared since, in which case the
+        // activation genuinely provisions something and is recorded as such.
+        if (existing is not null && existing.Status == status &&
+            (status != EntityStatus.Active || !HasUnprovisionedTemplate(view, organizationId, productId)))
+        {
+            return OperationResult<OrganizationProductResponse>.Success(new OrganizationProductResponse(
+                organizationId,
+                productId,
+                product.Name,
+                product.AuthorizationMode.ToString(),
+                product.Status.ToString(),
+                status.ToString(),
+                view.IsProductEnabledForOrganization(organizationId, productId)));
+        }
+
         var commit = store.Commit(
             PlatformGuard.Context(actorId, organizationId, productId, correlationId),
             draft =>
@@ -103,5 +120,16 @@ internal static class OrganizationProductWriter
             product.Status.ToString(),
             status.ToString(),
             updated.IsProductEnabledForOrganization(organizationId, productId)));
+    }
+
+    /// <summary>Whether a Default role template of the product has no instance in the organization yet.</summary>
+    private static bool HasUnprovisionedTemplate(AccessConfigurationView view, string organizationId, string productId)
+    {
+        var instantiated = view.GetRolesOfOrganization(organizationId)
+            .Where(role => role.TemplateRoleId is not null)
+            .Select(role => role.TemplateRoleId!)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return view.GetRoleTemplates(productId).Any(template => !instantiated.Contains(template.TemplateRoleId));
     }
 }

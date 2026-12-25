@@ -119,3 +119,6 @@ public sealed record AuthorizationEmployee(
     string? UserId);
 
 public sealed record AuthorizationBrand(string BrandId, string OrganizationId);
+
+/// <summary>A prepared directory group and the organization it belongs to; membership is asked separately.</summary>
+public sealed record AuthorizationDirectoryGroup(string DirectoryGroupId, string OrganizationId);

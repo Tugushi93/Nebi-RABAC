@@ -1,7 +1,7 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Tikito.Core.Application.Features.Assignments.CreateAssignment;
 using Nebi.AccessManagement.Tikito.Core.Application.Features.GroupMembers.AddGroupMember;
 using Nebi.AccessManagement.Tikito.Core.Application.Features.Groups.CreateGroup;
@@ -240,5 +240,48 @@ public class PermissionTests
         Assert.Equal(access.ConfiguredPermissions.Distinct(StringComparer.OrdinalIgnoreCase).Count(), access.ConfiguredPermissions.Count);
         Assert.Equal(access.ConfiguredPermissions.OrderBy(key => key, StringComparer.Ordinal), access.ConfiguredPermissions);
         Assert.Equal(access.EffectivePermissions.OrderBy(key => key, StringComparer.Ordinal), access.EffectivePermissions);
+    }
+
+    [Fact]
+    public void A_brand_key_whose_only_brand_is_disabled_is_configured_but_not_effective_and_the_three_answers_agree()
+    {
+        // Giorgi operates brand-a-1 only. With brand-a-1 switched off by the platform, every ticket
+        // key he holds reaches nothing: the decision refuses the brand as unavailable, the listing
+        // names no brand, and the administrative read must not list the keys as usable
+        // (2026-12-25 correction: it previously did, on the strength of the brand's mere existence).
+        using var host = new TikitoTestHost(TestSeed.With(tables => tables with
+        {
+            Brands = [.. tables.Brands.Select(brand => brand.BrandId == "brand-a-1" ? brand with { Status = EntityStatus.Disabled } : brand)]
+        }));
+
+        var access = host.Handler<GetUserAccessHandler>().Handle(TikitoTestHost.Context(), "user-giorgi").Value!;
+
+        Assert.Equal("allowed", access.Reason);
+        Assert.Contains("tikito.ticket.update", access.ConfiguredPermissions);
+        Assert.Empty(access.EffectivePermissions);
+        Assert.All(access.IneffectivePermissions, permission => Assert.Equal(DecisionReasonCodes.TargetUnavailable, permission.Reason));
+        Assert.Equal(access.ConfiguredPermissions.Count, access.IneffectivePermissions.Count);
+
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, host.Decide("user-giorgi", "tikito.ticket.update", target: "brand-a-1").Reason);
+        Assert.Equal(DecisionReasonCodes.TargetOutsideScope, host.Decide("user-giorgi", "tikito.ticket.update", target: "brand-a-2").Reason);
+        var listing = host.Holds("user-giorgi", "tikito.ticket.list");
+        Assert.True(listing.Allowed);
+        Assert.Equal(["assignment-a-tikito-operator"], listing.Via);
+    }
+
+    [Fact]
+    public void A_brand_key_with_no_row_at_all_stays_no_scope_row_so_the_two_reasons_are_told_apart()
+    {
+        using var host = new TikitoTestHost(TestSeed.With(tables => tables with
+        {
+            AssignmentScopes = [.. tables.AssignmentScopes.Where(scope => scope.AssignmentId != "assignment-a-tikito-operator")]
+        }));
+
+        var access = host.Handler<GetUserAccessHandler>().Handle(TikitoTestHost.Context(), "user-giorgi").Value!;
+
+        Assert.Empty(access.EffectivePermissions);
+        Assert.All(access.IneffectivePermissions, permission => Assert.Equal(DecisionReasonCodes.NoScopeRow, permission.Reason));
+        Assert.Equal(DecisionReasonCodes.NoScopeRow, host.Decide("user-giorgi", "tikito.ticket.update", target: "brand-a-1").Reason);
+        Assert.Equal(DecisionReasonCodes.NoScopeRow, host.Holds("user-giorgi", "tikito.ticket.list").Reason);
     }
 }

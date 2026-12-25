@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.HR.Core.Application.Features.Assignments.CreateAssignment;
 using Nebi.AccessManagement.HR.Core.Application.Features.Assignments.RemoveAssignment;
 using Nebi.AccessManagement.HR.Core.Application.Features.GroupMembers.AddGroupMember;

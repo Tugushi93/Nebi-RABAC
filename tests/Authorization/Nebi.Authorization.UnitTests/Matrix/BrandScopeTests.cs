@@ -123,14 +123,14 @@ public class BrandScopeTests
         var organizationOff = Engine.TestEngine.Create(tables with
         {
             Organizations = [.. tables.Organizations.Select(organization =>
-                organization.OrganizationId == OrgA ? organization with { Status = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled } : organization)]
+                organization.OrganizationId == OrgA ? organization with { Status = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled } : organization)]
         });
         Assert.Equal(DecisionReasonCodes.OrganizationDisabled, organizationOff.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Reason);
 
         var membershipOff = Engine.TestEngine.Create(tables with
         {
             OrganizationMemberships = [.. tables.OrganizationMemberships.Select(membership =>
-                membership.OrganizationId == OrgA ? membership with { Status = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled } : membership)]
+                membership.OrganizationId == OrgA ? membership with { Status = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled } : membership)]
         });
         Assert.Equal(DecisionReasonCodes.OrganizationNotAMember, membershipOff.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Reason);
     }

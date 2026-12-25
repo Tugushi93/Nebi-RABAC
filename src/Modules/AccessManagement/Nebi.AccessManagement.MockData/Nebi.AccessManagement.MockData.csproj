@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Nebi.AccessManagement.MockData</AssemblyName>
+    <RootNamespace>Nebi.AccessManagement.MockData</RootNamespace>
+    <Description>Nebi.AccessManagement.MockData (formerly Nebi.AccessManagement.Core): the shared access configuration model. It currently includes temporary in-memory configuration models and persistence contracts; its validation and consistency rules are production rules, not disposable mock behavior.</Description>
+  </PropertyGroup>
+
+  <!--
+    Nebi.AccessManagement.MockData — formerly Nebi.AccessManagement.Core. Renamed, not redesigned:
+    every type, namespace suffix, validator rule and invariant is exactly what the old project had.
+
+    What the project currently holds is TEMPORARY in the sense of its storage, not its rules:
+      * the in-memory configuration models — entity records, the table set
+        (AccessConfigurationTables), the read view (AccessConfigurationView) and the working
+        draft (AccessConfigurationDraft);
+      * the persistence contracts — IAccessConfigurationStore / IAccessConfigurationReader,
+        CommitContext, MutationOutcome, AuditEntry and the OperationResult the write port
+        reports with.
+    The in-memory tables are a stand-in for a real persistence mechanism and will be replaced
+    when one is chosen. The contracts above pin the boundary that replacement has to honour.
+
+    What must NOT be treated as disposable mock behavior:
+      * AccessConfigurationValidator — the whole-configuration validation and consistency rules
+        (identifier format, organization ownership of every entity, referential integrity,
+        scope kind/dimension compatibility, same-assignment scope rules, brand availability).
+        It runs on seed and on every commit and is the last line of defence behind every
+        handler; the authorization engine's own read model relies on it.
+      * the snapshot semantics (a committed view is immutable and internally consistent),
+        the atomic commit (draft -> validate -> publish view + audit in one step),
+        the seed shape, the authorization read model contract and the audit records.
+
+    There is no use case, no administrative rule, no product and no registration here; every one
+    of those lives in a product or platform module. Nebi.Authorization references this assembly and
+    reads the configuration through Nebi.AccessManagement.MockData.PublicContracts only. The
+    validator is internal and is reached by the platform's store through InternalsVisibleTo.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nebi.AccessManagement.Platform.Infrastructure" />
+    <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

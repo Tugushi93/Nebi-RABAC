@@ -1,4 +1,4 @@
-namespace Nebi.AccessManagement.Core.Domain.Services;
+namespace Nebi.AccessManagement.MockData.Domain.Services;
 
 /// <summary>
 /// How a display name is compared when it has to be unique.

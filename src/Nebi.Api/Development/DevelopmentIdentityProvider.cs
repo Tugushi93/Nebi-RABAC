@@ -3,8 +3,8 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.Api.Authentication;
 
 namespace Nebi.Api.Development;

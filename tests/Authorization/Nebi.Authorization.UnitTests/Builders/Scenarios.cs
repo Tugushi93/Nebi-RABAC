@@ -1,5 +1,5 @@
 using Nebi.Authorization.Features.Decide;
-using AmEntities = Nebi.AccessManagement.Core.Domain.Entities;
+using AmEntities = Nebi.AccessManagement.MockData.Domain.Entities;
 
 namespace Nebi.Authorization.UnitTests.Builders;
 

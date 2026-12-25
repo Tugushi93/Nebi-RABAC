@@ -1,12 +1,12 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
 using Nebi.AccessManagement.CRM.Core.Application.Features.Audit.GetAudit;
 using Nebi.AccessManagement.CRM.Core.Application.Features.GroupMembers.AddGroupMember;
 using Nebi.AccessManagement.CRM.Core.Application.Features.GroupMembers.RemoveGroupMember;
 using Nebi.AccessManagement.CRM.Core.Application.Features.Groups.CreateGroup;
 using Nebi.AccessManagement.CRM.UnitTests.Fixtures;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.Authorization.Common.Errors;
 using Nebi.Authorization.Features.Decide;
 

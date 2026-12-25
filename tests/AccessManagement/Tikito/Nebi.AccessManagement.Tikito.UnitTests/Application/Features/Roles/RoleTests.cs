@@ -1,7 +1,7 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Tikito.Core.Application.Features.Assignments.CreateAssignment;
 using Nebi.AccessManagement.Tikito.Core.Application.Features.Assignments.RemoveAssignment;
 using Nebi.AccessManagement.Tikito.Core.Application.Features.Permissions.AddRolePermission;

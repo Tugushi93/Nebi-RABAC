@@ -1,11 +1,11 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Platform.Core;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.Api.Composition;
-using ScopeKind = Nebi.AccessManagement.Core.Domain.Entities.ScopeKind;
+using ScopeKind = Nebi.AccessManagement.MockData.Domain.Entities.ScopeKind;
 
 namespace Nebi.Api.IntegrationTests.Architecture;
 
@@ -27,7 +27,7 @@ namespace Nebi.Api.IntegrationTests.Architecture;
 /// </remarks>
 public class ProjectBoundaryTests
 {
-    private const string Kernel = "Nebi.AccessManagement.Core";
+    private const string Kernel = "Nebi.AccessManagement.MockData";
     private const string Authorization = "Nebi.Authorization";
     private const string Host = "Nebi.Api";
 
@@ -51,7 +51,7 @@ public class ProjectBoundaryTests
     [Fact]
     public void The_fifteen_libraries_and_the_host_are_present_where_the_architecture_places_them()
     {
-        Assert.Equal("src/Modules/AccessManagement/Nebi.AccessManagement.Core/Nebi.AccessManagement.Core.csproj", Graph.PathOf(Kernel));
+        Assert.Equal("src/Modules/AccessManagement/Nebi.AccessManagement.MockData/Nebi.AccessManagement.MockData.csproj", Graph.PathOf(Kernel));
         Assert.Equal("src/Modules/Authorization/Nebi.Authorization/Nebi.Authorization.csproj", Graph.PathOf(Authorization));
         Assert.Equal("src/Nebi.Api/Nebi.Api.csproj", Graph.PathOf(Host));
 

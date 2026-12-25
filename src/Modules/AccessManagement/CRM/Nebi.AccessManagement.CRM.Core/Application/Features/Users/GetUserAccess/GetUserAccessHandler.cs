@@ -1,8 +1,8 @@
 using Nebi.AccessManagement.CRM.Core.Application.Features.Users;
 using Nebi.AccessManagement.CRM.Core.Application.Abstractions;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Ports;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Ports;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.CRM.Core.Application;
 
 namespace Nebi.AccessManagement.CRM.Core.Application.Features.Users.GetUserAccess;

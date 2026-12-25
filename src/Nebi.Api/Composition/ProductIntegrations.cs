@@ -1,8 +1,10 @@
 using Nebi.AccessManagement.Chat.Core.Domain;
+using Nebi.AccessManagement.MockData.Development;
+using Nebi.AccessManagement.Platform.Infrastructure.Persistence;
 using Nebi.AccessManagement.Chat.Core.Domain.Catalog;
 using Nebi.AccessManagement.Chat.Infrastructure.Seed;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.CRM.Core.Domain;
 using Nebi.AccessManagement.CRM.Core.Domain.Catalog;
 using Nebi.AccessManagement.CRM.Infrastructure.Seed;
@@ -41,8 +43,17 @@ namespace Nebi.Api.Composition;
 /// </remarks>
 internal static class ProductIntegrations
 {
-    public static IServiceCollection AddProductIntegrations(this IServiceCollection services)
+    /// <param name="configuration">
+    /// Read for <c>Seed:Profile</c>: which development dataset each product contributes
+    /// (<see cref="SeedProfile.Minimal"/> unless the host says <c>Extended</c>). The platform
+    /// composes its own rows by the same value.
+    /// </param>
+    public static IServiceCollection AddProductIntegrations(this IServiceCollection services, IConfiguration? configuration = null)
     {
+        var profile = SeedProfileOptions.Parse(configuration?[$"{SeedProfileOptions.SectionName}:{nameof(SeedProfileOptions.Profile)}"]);
+        AccessConfigurationTables Seeded(AccessConfigurationTables minimal, AccessConfigurationTables extended)
+            => profile == SeedProfile.Extended ? AccessConfigurationSeed.Merge(minimal, extended) : minimal;
+
         // HR: the one Scoped RBAC product, so the one with a reach to declare.
         services.AddSingleton<IProductScopeIntegration>(new ScopeIntegration(new HrScopeIntegration()));
         services.AddSingleton<IProductCatalogContribution>(new Catalogue(
@@ -51,7 +62,7 @@ internal static class ProductIntegrations
                 permission.PermissionKey, permission.TargetDimension, permission.Status)),
             HrDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
                 template.TemplateRoleId, template.Name, template.PermissionKeys))));
-        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(HrSeedData.Tables));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(Seeded(HrSeedData.Tables, HrExtendedSeedData.Tables)));
 
         // CRM: Standard RBAC. No scope integration, because it has nothing a reach could be
         // expressed over, and that absence is what the platform reads as "no scope here".
@@ -61,7 +72,7 @@ internal static class ProductIntegrations
                 permission.PermissionKey, permission.TargetDimension, permission.Status)),
             CrmDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
                 template.TemplateRoleId, template.Name, template.PermissionKeys))));
-        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(CrmSeedData.Tables));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(Seeded(CrmSeedData.Tables, CrmExtendedSeedData.Tables)));
 
         // Chat: Standard RBAC, as CRM.
         services.AddSingleton<IProductCatalogContribution>(new Catalogue(
@@ -70,7 +81,18 @@ internal static class ProductIntegrations
                 permission.PermissionKey, permission.TargetDimension, permission.Status)),
             ChatDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
                 template.TemplateRoleId, template.Name, template.PermissionKeys))));
-        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(ChatSeedData.Tables));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(Seeded(ChatSeedData.Tables, ChatExtendedSeedData.Tables)));
+
+        // Tikito: Scoped RBAC over the Brand dimension, so it declares a reach of its own — brands
+        // named one by one, or every brand of the organization.
+        services.AddSingleton<IProductScopeIntegration>(new TikitoScopeIntegrationAdapter(new TikitoScopeIntegration()));
+        services.AddSingleton<IProductCatalogContribution>(new Catalogue(
+            TikitoProduct.Id,
+            TikitoPermissionCatalog.All.Select(permission => new ProductPermissionDefinition(
+                permission.PermissionKey, permission.TargetDimension, permission.Status)),
+            TikitoDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
+                template.TemplateRoleId, template.Name, template.PermissionKeys))));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(Seeded(TikitoSeedData.Tables, TikitoExtendedSeedData.Tables)));
 
         // Tikito: Scoped RBAC over the Brand dimension, so it declares a reach of its own — brands
         // named one by one, or every brand of the organization.

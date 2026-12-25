@@ -1,6 +1,6 @@
 using Nebi.AccessManagement.Platform.Core.Application.Abstractions;
 using Microsoft.Extensions.Options;
-using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.MockData.Domain.Ports;
 
 namespace Nebi.AccessManagement.Platform.Infrastructure.Configuration;
 

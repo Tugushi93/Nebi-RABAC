@@ -1,5 +1,6 @@
+using Nebi.AccessManagement.MockData.Development;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 
 namespace Nebi.AccessManagement.Platform.Infrastructure.Persistence;
 
@@ -26,14 +27,31 @@ namespace Nebi.AccessManagement.Platform.Infrastructure.Persistence;
 /// </remarks>
 public static class AccessConfigurationSeed
 {
-    public static AccessConfigurationTables Compose(IEnumerable<IAccessConfigurationSeedContribution> contributions)
+    /// <summary>
+    /// The development seed: every product's contribution, then the platform rows; for
+    /// <see cref="SeedProfile.Extended"/> the platform's extended rows as well. The contributions
+    /// are expected to be of the same profile (the composition root picks them by it).
+    /// </summary>
+    public static AccessConfigurationTables Compose(
+        IEnumerable<IAccessConfigurationSeedContribution> contributions,
+        SeedProfile profile = SeedProfile.Minimal)
     {
         ArgumentNullException.ThrowIfNull(contributions);
 
         // Products first, platform last, in registration order. The order within a table is not
         // significant to any reader, every one of which looks up by key or sorts, but keeping it
         // stable keeps a diff of two seeds readable.
-        var parts = contributions.Select(contribution => contribution.Tables).Append(PlatformSeedData.Tables).ToArray();
+        var platform = profile == SeedProfile.Extended
+            ? new[] { PlatformSeedData.Tables, PlatformExtendedSeedData.Tables }
+            : [PlatformSeedData.Tables];
+
+        return Merge([.. contributions.Select(contribution => contribution.Tables), .. platform]);
+    }
+
+    /// <summary>Concatenates table sets in order; identifiers must not collide (the validator checks on seed).</summary>
+    public static AccessConfigurationTables Merge(params AccessConfigurationTables[] parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
 
         return new AccessConfigurationTables
         {

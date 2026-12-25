@@ -1,4 +1,4 @@
-namespace Nebi.AccessManagement.Core.Domain.Entities;
+namespace Nebi.AccessManagement.MockData.Domain.Entities;
 
 /// <summary>
 /// The access configuration entities.

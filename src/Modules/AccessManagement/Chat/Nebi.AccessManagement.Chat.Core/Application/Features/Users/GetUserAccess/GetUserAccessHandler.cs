@@ -1,8 +1,8 @@
 using Nebi.AccessManagement.Chat.Core.Application.Features.Users;
 using Nebi.AccessManagement.Chat.Core.Application.Abstractions;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Ports;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Ports;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Chat.Core.Application;
 
 namespace Nebi.AccessManagement.Chat.Core.Application.Features.Users.GetUserAccess;

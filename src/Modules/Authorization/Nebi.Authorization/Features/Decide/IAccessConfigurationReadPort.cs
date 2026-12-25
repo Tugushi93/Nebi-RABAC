@@ -107,10 +107,12 @@ public interface IAccessConfigurationSnapshot
     /// </remarks>
     bool IsProductSubscribed(string organizationId, string productId);
 
-    /// <summary>True when a Directory Group with this identifier exists.</summary>
+    /// <summary>The Directory Group with this identifier, with the organization that owns it, or <c>null</c>.</summary>
     /// <remarks>
-    /// Used to tell a scope row that names a real group from one that names nothing. A row
-    /// pointing at nothing puts no target in reach and must never read as unrestricted access.
+    /// Used to tell a scope row that names a real group from one that names nothing, and to tell
+    /// a group of this organization from a group of another. A row pointing at nothing puts no
+    /// target in reach and must never read as unrestricted access; a row pointing at another
+    /// organization's group is refused by the store, and refused again here should it ever arrive.
     /// </remarks>
-    bool DirectoryGroupExists(string directoryGroupId);
+    AuthorizationDirectoryGroup? FindDirectoryGroup(string directoryGroupId);
 }

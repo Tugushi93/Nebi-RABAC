@@ -126,8 +126,13 @@ internal static class ScopeEvaluator
     {
         ScopeKind.Person => target.Employee is { } person && Matches(person.EmployeeId, scope.Value),
 
+        // The group must be one of the assignment's own organization. The store refuses a row that
+        // names another organization's group; the engine refuses it again rather than trusting
+        // that nothing upstream will ever let one through.
         ScopeKind.DirectoryGroup => target.Employee is { } person &&
                                     scope.Value is { Length: > 0 } &&
+                                    snapshot.FindDirectoryGroup(scope.Value) is { } group &&
+                                    Matches(group.OrganizationId, assignment.OrganizationId) &&
                                     snapshot.IsDirectoryGroupMember(scope.Value, person.EmployeeId),
 
         ScopeKind.EveryoneInOrganization => Matches(target.OrganizationId, assignment.OrganizationId),
@@ -158,9 +163,17 @@ internal static class ScopeEvaluator
     /// assignment describes a different role and must never make this permission look usable.
     /// </para>
     /// <para>
-    /// A row naming something that no longer exists resolves to nothing, so it is not counted.
-    /// Treating it as a reach would report unrestricted access on the strength of a dangling
-    /// reference, which is the most dangerous way for this summary to be wrong.
+    /// A row naming something that no longer exists, or something of another organization,
+    /// resolves to nothing, so it is not counted. Treating it as a reach would report unrestricted
+    /// access on the strength of a dangling reference, which is the most dangerous way for this
+    /// summary to be wrong.
+    /// </para>
+    /// <para>
+    /// A brand row counts only while the brand is available to the assignment's product in its
+    /// organization: a disabled brand, or one withdrawn from the product, is refused by
+    /// <see cref="Evaluate"/> for every target, so a key whose only reach names such a brand is
+    /// not usable and must not be summarised as usable. <see cref="ScopeKind.AllBrandsOfOrganization"/>
+    /// counts while the product has at least one available brand there.
     /// </para>
     /// </remarks>
     internal static bool HasApplicableScope(
@@ -168,22 +181,51 @@ internal static class ScopeEvaluator
         AuthorizationAssignment assignment,
         ScopeDimension dimension)
         => assignment.Scopes.Any(row =>
-            ScopeKinds.DimensionOf(row.Kind) == dimension && Resolves(snapshot, row));
+            ScopeKinds.DimensionOf(row.Kind) == dimension && Resolves(snapshot, assignment, row));
 
     /// <summary>
-    /// Whether a row's target reference still names something.
+    /// Whether an assignment has a brand row that names an existing brand of its organization, or
+    /// the wildcard, and still reaches nothing, only because no such brand is available to the
+    /// product here.
+    /// </summary>
+    /// <remarks>
+    /// Tells "configured over a brand the platform has switched off or withdrawn" apart from
+    /// "configured over nothing", so the summary can name the same reason a decision would.
+    /// </remarks>
+    internal static bool HasOnlyUnavailableBrandScope(
+        IAccessConfigurationSnapshot snapshot,
+        AuthorizationAssignment assignment)
+        => !HasApplicableScope(snapshot, assignment, ScopeDimension.Brand) &&
+           assignment.Scopes.Any(row => row.Kind switch
+           {
+               ScopeKind.Brand => row.Value is { Length: > 0 } &&
+                                  snapshot.FindBrand(row.Value) is { } brand &&
+                                  Matches(brand.OrganizationId, assignment.OrganizationId),
+               ScopeKind.AllBrandsOfOrganization => true,
+               _ => false
+           });
+
+    /// <summary>
+    /// Whether a row's target reference still names something the assignment can reach.
     /// </summary>
     /// <remarks>
     /// The kinds that take no value take their meaning from the asker and the assignment, so
-    /// there is nothing to dangle: they always resolve. <see cref="ScopeKind.Self"/> is one of
-    /// them — a caller with no employee record reaches nobody through it, but that is a property
-    /// of the caller rather than a broken row, and the decision reports it per target.
+    /// there is nothing to dangle. <see cref="ScopeKind.Self"/> and
+    /// <see cref="ScopeKind.EveryoneInOrganization"/> always resolve — a caller with no employee
+    /// record reaches nobody through Self, but that is a property of the caller rather than a
+    /// broken row, and the decision reports it per target.
     /// </remarks>
-    private static bool Resolves(IAccessConfigurationSnapshot snapshot, AuthorizationScopeRow row) => row.Kind switch
+    private static bool Resolves(IAccessConfigurationSnapshot snapshot, AuthorizationAssignment assignment, AuthorizationScopeRow row) => row.Kind switch
     {
-        ScopeKind.Person => row.Value is { Length: > 0 } && snapshot.FindEmployee(row.Value) is not null,
-        ScopeKind.DirectoryGroup => row.Value is { Length: > 0 } && snapshot.DirectoryGroupExists(row.Value),
-        ScopeKind.Brand => row.Value is { Length: > 0 } && snapshot.FindBrand(row.Value) is not null,
+        ScopeKind.Person => row.Value is { Length: > 0 } &&
+                            snapshot.FindEmployee(row.Value) is { } employee &&
+                            Matches(employee.OrganizationId, assignment.OrganizationId),
+        ScopeKind.DirectoryGroup => row.Value is { Length: > 0 } &&
+                                    snapshot.FindDirectoryGroup(row.Value) is { } group &&
+                                    Matches(group.OrganizationId, assignment.OrganizationId),
+        ScopeKind.Brand => row.Value is { Length: > 0 } &&
+                           snapshot.IsBrandAvailable(assignment.OrganizationId, assignment.ProductId, row.Value),
+        ScopeKind.AllBrandsOfOrganization => snapshot.GetAvailableBrandIds(assignment.OrganizationId, assignment.ProductId).Count > 0,
         _ => true
     };
 

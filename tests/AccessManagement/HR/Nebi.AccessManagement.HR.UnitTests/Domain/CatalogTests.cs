@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.HR.Core.Domain;
 using Nebi.AccessManagement.HR.Core.Domain.Catalog;
 using Nebi.AccessManagement.HR.UnitTests.Fixtures;

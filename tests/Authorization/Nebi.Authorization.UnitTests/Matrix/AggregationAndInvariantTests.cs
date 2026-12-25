@@ -206,7 +206,7 @@ public class AggregationAndInvariantTests
     public void Adding_unrelated_permissions_roles_groups_and_scope_rows_changes_no_decision()
     {
         var unrelated = Rich()
-            .Permission("hr.payroll.run", Hr, Nebi.AccessManagement.Core.Domain.Entities.ScopeDimension.Person)
+            .Permission("hr.payroll.run", Hr, Nebi.AccessManagement.MockData.Domain.Entities.ScopeDimension.Person)
             .Role("role-a-payroll", OrgA, Hr, "hr.payroll.run")
             .Group("grp-a-payroll", OrgA, Hr, Manager)
             .Assign("asg-payroll", "grp-a-payroll", "role-a-payroll", Everyone)

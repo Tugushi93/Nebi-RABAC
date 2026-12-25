@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 
 namespace Nebi.AccessManagement.HR.Core.Domain.Services;
 

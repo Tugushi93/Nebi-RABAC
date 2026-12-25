@@ -24,7 +24,7 @@
     <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\HR\Nebi.AccessManagement.HR.Infrastructure\Nebi.AccessManagement.HR.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Core\Nebi.AccessManagement.Platform.Core.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Infrastructure\Nebi.AccessManagement.Platform.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Nebi.AccessManagement.MockData\Nebi.AccessManagement.MockData.csproj" />
     <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
   </ItemGroup>
 

@@ -1,4 +1,4 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
 using Nebi.AccessManagement.Chat.Core.Application.Features.Assignments.CreateAssignment;
 using Nebi.AccessManagement.Chat.Core.Application.Features.GroupMembers.AddGroupMember;
 using Nebi.AccessManagement.Chat.Core.Application.Features.Groups.CreateGroup;
@@ -8,9 +8,9 @@ using Nebi.AccessManagement.Chat.Core.Application.Features.Permissions.RemoveRol
 using Nebi.AccessManagement.Chat.Core.Application.Features.Roles.CreateRole;
 using Nebi.AccessManagement.Chat.Core.Application.Features.Users.GetUserAccess;
 using Nebi.AccessManagement.Chat.UnitTests.Fixtures;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.Authorization.Common.Errors;
 using Nebi.Authorization.Features.Decide;
 

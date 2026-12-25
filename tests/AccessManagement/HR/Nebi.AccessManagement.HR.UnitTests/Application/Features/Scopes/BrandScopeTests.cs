@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.HR.Core.Application.Features.Scopes.ConfigureAssignmentScope;
 using Nebi.AccessManagement.HR.Core.Application.Features.Scopes.RemoveAssignmentScope;
 using Nebi.AccessManagement.HR.UnitTests.Fixtures;
@@ -20,8 +20,8 @@ public class BrandScopeTests
 {
     private const string Reporting = "assignment-a-hr-brand-reporting";
 
-    private static Nebi.AccessManagement.Core.PublicContracts.AccessConfigurationTables WithBrand(
-        Nebi.AccessManagement.Core.PublicContracts.AccessConfigurationTables tables,
+    private static Nebi.AccessManagement.MockData.PublicContracts.AccessConfigurationTables WithBrand(
+        Nebi.AccessManagement.MockData.PublicContracts.AccessConfigurationTables tables,
         string brandId,
         string organizationId,
         bool availableToHr,

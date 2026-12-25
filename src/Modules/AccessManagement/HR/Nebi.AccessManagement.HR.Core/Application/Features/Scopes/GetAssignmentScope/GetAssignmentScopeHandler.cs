@@ -1,6 +1,6 @@
 using Nebi.AccessManagement.HR.Core.Application.Abstractions;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Ports;
 using Nebi.AccessManagement.HR.Core.Application;
 using Nebi.AccessManagement.HR.Core.Application.Features.Scopes;
 

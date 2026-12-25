@@ -1,6 +1,6 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 
-namespace Nebi.AccessManagement.Core.Domain.Services;
+namespace Nebi.AccessManagement.MockData.Domain.Services;
 
 /// <summary>
 /// The invariants every published configuration has to satisfy.

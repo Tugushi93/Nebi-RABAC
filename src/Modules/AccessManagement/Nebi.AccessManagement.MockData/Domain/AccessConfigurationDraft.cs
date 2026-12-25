@@ -1,7 +1,7 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 
-namespace Nebi.AccessManagement.Core.Domain;
+namespace Nebi.AccessManagement.MockData.Domain;
 
 /// <summary>
 /// A working copy of the access configuration, used inside one commit.

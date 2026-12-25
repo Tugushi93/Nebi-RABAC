@@ -20,7 +20,7 @@
 
   <!-- Reads access configuration through the AccessManagement public read contract. -->
   <ItemGroup>
-    <ProjectReference Include="..\..\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\AccessManagement\Nebi.AccessManagement.MockData\Nebi.AccessManagement.MockData.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,6 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 
-namespace Nebi.AccessManagement.Core.PublicContracts;
+namespace Nebi.AccessManagement.MockData.PublicContracts;
 
 /// <summary>
 /// One complete, immutable set of access configuration tables.

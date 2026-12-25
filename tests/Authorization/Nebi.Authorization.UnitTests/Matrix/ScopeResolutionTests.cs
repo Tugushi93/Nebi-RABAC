@@ -2,7 +2,7 @@ using Nebi.Authorization.Common.Errors;
 using Nebi.Authorization.Features.Decide;
 using Nebi.Authorization.UnitTests.Builders;
 using Nebi.Authorization.UnitTests.Engine;
-using AmEntities = Nebi.AccessManagement.Core.Domain.Entities;
+using AmEntities = Nebi.AccessManagement.MockData.Domain.Entities;
 using static Nebi.Authorization.UnitTests.Builders.Scenarios;
 
 namespace Nebi.Authorization.UnitTests.Matrix;

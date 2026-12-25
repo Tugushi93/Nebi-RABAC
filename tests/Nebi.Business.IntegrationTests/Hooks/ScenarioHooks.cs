@@ -31,6 +31,8 @@ public sealed class ScenarioHooks
 
     private const string ServiceTokenTag = "service-token";
 
+    private const string ExtendedSeedTag = "extended-seed";
+
     private readonly ScenarioState _state;
     private readonly ScenarioContext _scenario;
 
@@ -42,9 +44,20 @@ public sealed class ScenarioHooks
 
     [BeforeScenario(Order = 0)]
     public Task StartApplicationAsync()
-        => _state.StartAsync(_scenario.ScenarioInfo.Tags.Contains(ServiceTokenTag, StringComparer.OrdinalIgnoreCase)
-            ? [$"--AuthorizationApi:RequiredServiceToken={ServiceToken}"]
-            : []);
+    {
+        var settings = new List<string>();
+        if (_scenario.ScenarioInfo.Tags.Contains(ServiceTokenTag, StringComparer.OrdinalIgnoreCase))
+        {
+            settings.Add($"--AuthorizationApi:RequiredServiceToken={ServiceToken}");
+        }
+
+        if (_scenario.ScenarioInfo.Tags.Contains(ExtendedSeedTag, StringComparer.OrdinalIgnoreCase))
+        {
+            settings.Add("--Seed:Profile=Extended");
+        }
+
+        return _state.StartAsync([.. settings]);
+    }
 
     [AfterScenario(Order = 100)]
     public async Task StopApplicationAsync() => await _state.DisposeAsync();

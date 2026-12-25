@@ -1,11 +1,11 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using ScopeKind = Nebi.AccessManagement.Core.Domain.Entities.ScopeKind;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using ScopeKind = Nebi.AccessManagement.MockData.Domain.Entities.ScopeKind;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Nebi.AccessManagement.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.Domain.Services;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Services;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Platform.Core;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.AccessManagement.Platform.Infrastructure;
@@ -312,6 +312,79 @@ public class SeedIntegrityTests
         using var provider = services.BuildServiceProvider();
 
         return [.. provider.GetServices<IAccessConfigurationSeedContribution>()];
+    }
+
+    // ---- HR directory group organization ownership (requirement 16) -------------------------------
+
+    [Fact]
+    public void A_directory_group_of_an_organization_that_does_not_exist_is_refused()
+    {
+        var tables = Shipped();
+        var errors = Validate(tables with
+        {
+            DirectoryGroups = [.. tables.DirectoryGroups, new DirectoryGroup("dg-orphan", "org-nowhere", "Orphan", DirectoryGroupKind.OrganizationalUnit)]
+        });
+
+        Assert.Contains(errors, error => error.Contains("DirectoryGroup(dg-orphan)") && error.Contains("org-nowhere"));
+    }
+
+    [Fact]
+    public void A_directory_group_cannot_contain_an_employee_of_another_organization()
+    {
+        // dg-b-finance belongs to org-b; emp-a-finance-1 belongs to org-a.
+        var tables = Shipped();
+        var errors = Validate(tables with
+        {
+            DirectoryGroupMembers = [.. tables.DirectoryGroupMembers, new DirectoryGroupMember("dg-b-finance", "emp-a-finance-1")]
+        });
+
+        Assert.Contains(errors, error =>
+            error.Contains("DirectoryGroupMember(emp-a-finance-1 in dg-b-finance)") &&
+            error.Contains("belongs to organization 'org-a'") &&
+            error.Contains("directory group belongs to 'org-b'"));
+    }
+
+    [Fact]
+    public void A_directory_group_member_naming_a_group_or_an_employee_that_does_not_exist_is_refused()
+    {
+        var tables = Shipped();
+
+        var missingGroup = Validate(tables with { DirectoryGroupMembers = [.. tables.DirectoryGroupMembers, new DirectoryGroupMember("dg-nowhere", "emp-a-finance-1")] });
+        Assert.Contains(missingGroup, error => error.Contains("dg-nowhere") && error.Contains("does not exist"));
+
+        var missingEmployee = Validate(tables with { DirectoryGroupMembers = [.. tables.DirectoryGroupMembers, new DirectoryGroupMember("dg-a-finance", "emp-nobody")] });
+        Assert.Contains(missingEmployee, error => error.Contains("emp-nobody") && error.Contains("does not exist"));
+    }
+
+    [Fact]
+    public void A_directory_group_scope_row_of_an_assignment_in_another_organization_is_refused_for_every_organization_pair()
+    {
+        // org-a assignment naming org-b's group, and org-b assignment naming org-a's group.
+        var tables = Shipped();
+
+        var aNamesB = Validate(tables with { AssignmentScopes = [.. tables.AssignmentScopes, new AssignmentScope("scope-x1", "assignment-a-hr-manager", ScopeKind.DirectoryGroup, "dg-b-finance")] });
+        Assert.Contains(aNamesB, error => error.Contains("dg-b-finance") && error.Contains("belongs to organization 'org-b'"));
+
+        var bNamesA = Validate(tables with { AssignmentScopes = [.. tables.AssignmentScopes, new AssignmentScope("scope-x2", "assignment-b-hr-manager", ScopeKind.DirectoryGroup, "dg-a-finance")] });
+        Assert.Contains(bNamesA, error => error.Contains("dg-a-finance") && error.Contains("belongs to organization 'org-a'"));
+    }
+
+    [Fact]
+    public void Every_shipped_directory_group_and_every_member_and_every_scope_row_is_owned_by_one_organization()
+    {
+        var tables = Shipped();
+        var groups = tables.DirectoryGroups.ToDictionary(group => group.DirectoryGroupId, StringComparer.OrdinalIgnoreCase);
+        var employees = tables.Employees.ToDictionary(employee => employee.EmployeeId, StringComparer.OrdinalIgnoreCase);
+        var organizations = tables.Organizations.Select(organization => organization.OrganizationId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Assert.All(tables.DirectoryGroups, group => Assert.Contains(group.OrganizationId, organizations));
+        Assert.All(tables.DirectoryGroupMembers, member => Assert.Equal(groups[member.DirectoryGroupId].OrganizationId, employees[member.EmployeeId].OrganizationId));
+
+        var assignments = tables.Assignments.ToDictionary(assignment => assignment.AssignmentId, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in tables.AssignmentScopes.Where(row => row.Kind == ScopeKind.DirectoryGroup))
+        {
+            Assert.Equal(assignments[row.AssignmentId].OrganizationId, groups[row.Value!].OrganizationId);
+        }
     }
 
     private static AccessConfigurationTables Shipped() => AccessConfigurationSeed.Compose(Contributions());

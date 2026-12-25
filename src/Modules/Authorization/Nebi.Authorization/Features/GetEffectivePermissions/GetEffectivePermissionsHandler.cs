@@ -156,11 +156,20 @@ internal sealed class GetEffectivePermissionsHandler
             return null;
         }
 
-        var carrying = assignments.Where(assignment => assignment.PermissionKeys.Contains(key));
+        var carrying = assignments.Where(assignment => assignment.PermissionKeys.Contains(key)).ToArray();
 
-        return carrying.Any(assignment =>
-            ScopeEvaluator.HasApplicableScope(snapshot, assignment, permission.TargetDimension))
-            ? null
+        if (carrying.Any(assignment => ScopeEvaluator.HasApplicableScope(snapshot, assignment, permission.TargetDimension)))
+        {
+            return null;
+        }
+
+        // A brand key whose every reach names a brand the platform has disabled or withdrawn from
+        // this product (or the wildcard, with no brand available) is refused per target as
+        // unavailable; the summary says the same, so an administrator can tell it from a key that
+        // was never given a reach at all.
+        return permission.TargetDimension == ScopeDimension.Brand &&
+               carrying.Any(assignment => ScopeEvaluator.HasOnlyUnavailableBrandScope(snapshot, assignment))
+            ? DecisionReasonCodes.TargetUnavailable
             : DecisionReasonCodes.NoScopeRow;
     }
 

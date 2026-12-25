@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.Chat.Core.Domain;
 using Nebi.AccessManagement.Chat.Core.Domain.Catalog;
 using Nebi.AccessManagement.Chat.UnitTests.Fixtures;

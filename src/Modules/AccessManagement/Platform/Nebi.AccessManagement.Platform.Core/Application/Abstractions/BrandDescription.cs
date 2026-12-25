@@ -1,7 +1,7 @@
-using Nebi.AccessManagement.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.Domain.Services;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Services;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Brands;
 using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands;
 

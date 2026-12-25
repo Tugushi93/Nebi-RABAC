@@ -1,7 +1,7 @@
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.Authorization.Features.Decide;
 using Nebi.Authorization.UnitTests.Engine;
-using AmEntities = Nebi.AccessManagement.Core.Domain.Entities;
+using AmEntities = Nebi.AccessManagement.MockData.Domain.Entities;
 
 namespace Nebi.Authorization.UnitTests.Builders;
 
@@ -97,6 +97,38 @@ internal sealed class AccessConfigurationBuilder
     {
         _roles.Add(new AmEntities.Role(roleId, roleId, productId, organizationId));
         _rolePermissions.AddRange(permissionKeys.Select(key => new AmEntities.RolePermission(roleId, key)));
+        return this;
+    }
+
+    /// <summary>Flips an existing account in place.</summary>
+    public AccessConfigurationBuilder SetUserStatus(string userId, bool active)
+    {
+        var index = _users.FindIndex(candidate => candidate.UserId == userId);
+        _users[index] = _users[index] with { Status = Status(active) };
+        return this;
+    }
+
+    /// <summary>Flips an existing membership in place; the store holds one row per user and organization.</summary>
+    public AccessConfigurationBuilder SetMembership(string userId, string organizationId, bool active)
+    {
+        var index = _memberships.FindIndex(candidate => candidate.UserId == userId && candidate.OrganizationId == organizationId);
+        _memberships[index] = _memberships[index] with { Status = Status(active) };
+        return this;
+    }
+
+    /// <summary>Flips an existing subscription in place; the store holds one row per organization and product.</summary>
+    public AccessConfigurationBuilder SetEnablement(string organizationId, string productId, bool active)
+    {
+        var index = _organizationProducts.FindIndex(candidate => candidate.OrganizationId == organizationId && candidate.ProductId == productId);
+        _organizationProducts[index] = _organizationProducts[index] with { Status = Status(active) };
+        return this;
+    }
+
+    /// <summary>Retires a catalog entry in place: the key stays known and becomes inactive.</summary>
+    public AccessConfigurationBuilder RetirePermission(string permissionKey)
+    {
+        var index = _permissions.FindIndex(candidate => candidate.PermissionKey == permissionKey);
+        _permissions[index] = _permissions[index] with { Status = AmEntities.EntityStatus.Disabled };
         return this;
     }
 

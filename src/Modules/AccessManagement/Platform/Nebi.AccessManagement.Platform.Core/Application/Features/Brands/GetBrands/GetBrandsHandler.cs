@@ -1,5 +1,5 @@
 using Nebi.AccessManagement.Platform.Core.Application.Abstractions;
-using Nebi.AccessManagement.Core.Application;
+using Nebi.AccessManagement.MockData.Application;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Brands;
 
 namespace Nebi.AccessManagement.Platform.Core.Application.Features.Brands.GetBrands;

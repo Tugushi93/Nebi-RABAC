@@ -1,4 +1,5 @@
 using Nebi.Authorization.Common.Errors;
+using Nebi.Authorization.Features.Decide;
 using Nebi.Authorization.UnitTests.Builders;
 using static Nebi.Authorization.UnitTests.Builders.Scenarios;
 
@@ -139,6 +140,39 @@ public class SameAssignmentInvariantTests
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, engine.Person(Manager, OrgA, Hr, EmployeeUpdate, Eng1).Reason);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, engine.Person(Manager, OrgA, Hr, EmployeeRead, Finance1).Reason);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, engine.Person(Manager, OrgA, Hr, EmployeeUpdate, Sales1).Reason);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public void Three_carrying_assignments_reach_the_same_union_and_name_the_same_provenance_in_every_table_order(int seed)
+    {
+        // Three assignments carry read: Finance, Engineering and one named Sales person. The decision,
+        // the listing and the summary must not depend on the order the rows were stored in.
+        var builder = HrScenario()
+            .Group("grp-a-two", OrgA, Hr, Manager)
+            .Group("grp-a-three", OrgA, Hr, Manager)
+            .Assign("asg-read-finance", "grp-a-managers", "role-a-reader", GroupRow(DgFinance))
+            .Assign("asg-read-engineering", "grp-a-two", "role-a-reader", GroupRow(DgEngineering))
+            .Assign("asg-read-sales", "grp-a-three", "role-a-reader", PersonRow(Sales1));
+        var ordered = builder.Engine();
+        var shuffled = Engine.TestEngine.Create(builder.BuildShuffled(seed));
+
+        foreach (var engine in new[] { ordered, shuffled })
+        {
+            Assert.Equal(["asg-read-finance"], engine.Person(Manager, OrgA, Hr, EmployeeRead, Finance1).Via);
+            Assert.Equal(["asg-read-engineering"], engine.Person(Manager, OrgA, Hr, EmployeeRead, Eng1).Via);
+            Assert.Equal(["asg-read-sales"], engine.Person(Manager, OrgA, Hr, EmployeeRead, Sales1).Via);
+            Assert.Equal(DecisionReasonCodes.TargetOutsideScope, engine.Person(Manager, OrgA, Hr, EmployeeRead, FinanceB).Reason);
+
+            var listing = engine.ResolveScope(new ScopeResolutionInput { UserId = Manager, OrganizationId = OrgA, ProductId = Hr, PermissionKey = EmployeeRead });
+            Assert.Equal([DgEngineering, DgFinance], listing.Scope!.DirectoryGroupIds);
+            Assert.Equal([Sales1], listing.Scope.PersonIds);
+            Assert.Equal(["asg-read-engineering", "asg-read-finance", "asg-read-sales"], listing.Via);
+        }
     }
 
     [Fact]

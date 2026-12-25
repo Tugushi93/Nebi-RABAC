@@ -114,7 +114,11 @@ internal sealed class ResolveScopeHandler
                         break;
 
                     case ScopeKind.DirectoryGroup:
-                        if (row.Value is { Length: > 0 } && snapshot.DirectoryGroupExists(row.Value))
+                        // Only a group of this organization. The store refuses a row naming another
+                        // organization's group; it is refused here again rather than listed.
+                        if (row.Value is { Length: > 0 } &&
+                            snapshot.FindDirectoryGroup(row.Value) is { } group &&
+                            ScopeEvaluator.Matches(group.OrganizationId, input.OrganizationId))
                         {
                             groups.Add(row.Value);
                         }

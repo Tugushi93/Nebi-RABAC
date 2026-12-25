@@ -1,7 +1,7 @@
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Chat.Core.Domain;
 using Nebi.AccessManagement.Chat.Core.Domain.Catalog;
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using static Nebi.AccessManagement.Chat.Core.Domain.Catalog.ChatPermissionCatalog;
 
 namespace Nebi.AccessManagement.Chat.Infrastructure.Seed;

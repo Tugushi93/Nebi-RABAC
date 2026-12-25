@@ -100,21 +100,40 @@ Nebi.sln
 │   │
 │   └── Modules/
 │       ├── AccessManagement/
-│       │   ├── Nebi.AccessManagement.Core/            domain + vertical-slice use cases
-│       │   ├── Nebi.AccessManagement.Infrastructure/  the store, audit, admin authorizer, seed
-│       │   └── Nebi.AccessManagement.Presentation/    HTTP endpoints
+│       │   ├── Nebi.AccessManagement.MockData/        shared configuration model: records, tables,
+│       │   │                                          view, draft, persistence contracts, validator
+│       │   ├── Platform/   Nebi.AccessManagement.Platform.{Core,Infrastructure,Presentation}
+│       │   ├── HR/         Nebi.AccessManagement.HR.{Core,Infrastructure,Presentation}
+│       │   ├── Tikito/     Nebi.AccessManagement.Tikito.{Core,Infrastructure,Presentation}
+│       │   ├── Chat/       Nebi.AccessManagement.Chat.{Core,Infrastructure,Presentation}
+│       │   └── CRM/        Nebi.AccessManagement.CRM.{Core,Infrastructure,Presentation}
 │       │
 │       └── Authorization/
-│           └── Nebi.Authorization/                    the engine and POST /authz/decide
+│           └── Nebi.Authorization/                    the engine, POST /authz/decide,
+│                                                      POST /authz/resolve-scope, effective permissions
 │
 └── tests/
-    ├── Nebi.AccessManagement.UnitTests/   boundaries, use cases, administrative security, the store
-    ├── Nebi.Authorization.UnitTests/      the engine over the real seed
-    └── Nebi.Api.IntegrationTests/         the real host: admin API → engine → decision over HTTP
+    ├── AccessManagement/{Platform,HR,Tikito,Chat,CRM}/*.UnitTests   use cases, administrative security, the store
+    ├── Authorization/Nebi.Authorization.UnitTests                   the engine over the real seed
+    ├── Nebi.Api.IntegrationTests                                    the real host over HTTP; architecture tests
+    └── Nebi.Business.IntegrationTests                               Reqnroll business scenarios over HTTP
 ```
 
-`src/` is exactly the five production projects. There is no gateway, no destination stub and no
-second host.
+`src/` is exactly the seventeen production projects: the host, the engine, the shared
+`Nebi.AccessManagement.MockData` model and five modules of three projects each. There is no
+gateway, no destination stub and no second host.
+
+### `Nebi.AccessManagement.MockData`
+
+Formerly `Nebi.AccessManagement.Core`; renamed on 2026-12-25 without any change in behaviour.
+It currently includes **temporary in-memory configuration models** (entity records,
+`AccessConfigurationTables`, `AccessConfigurationView`, `AccessConfigurationDraft`) and the
+**persistence contracts** (`IAccessConfigurationStore`, `IAccessConfigurationReader`,
+`CommitContext`, `MutationOutcome`, `AuditEntry`, `OperationResult`). The in-memory tables are a
+stand-in for a persistence mechanism that has not been chosen yet. Its validation and consistency
+rules (`AccessConfigurationValidator`), the snapshot semantics, the atomic commit, the seed shape,
+the authorization read model contract and the audit records are **not** disposable mock behaviour:
+they run on seed and on every commit and are relied upon by every module and by the engine.
 
 ### Project dependency graph
 
@@ -123,30 +142,34 @@ second host.
                          │
       ┌──────────────────┼────────────────────────────────┐
       ▼                  ▼                                ▼
-AccessManagement   AccessManagement                 Nebi.Authorization
- .Presentation      .Infrastructure ──────┐              │
-      │                  │                │              │
-      └────────┬─────────┘                │              │
-               ▼                          │              │
-      AccessManagement.Core ◀─────────────┼──────────────┘
-                                          │        (public read contract only)
-                                          └──▶ Nebi.Authorization
-                                               (administrative authorization, in process)
+ <Module>.Presentation  <Module>.Infrastructure ──┐   Nebi.Authorization
+      │                  │                        │        │
+      └────────┬─────────┘                        │        │
+               ▼                                  │        │
+     <Module>.Core                                │        │
+               │                                  │        │
+               ▼                                  │        │
+  Nebi.AccessManagement.MockData ◀────────────────┼────────┘
+                                                  │   (PublicContracts read model only)
+                                                  └──▶ Nebi.Authorization
+                                                       (administrative authorization, in process)
 ```
 
 | From | To | Why |
 |------|----|-----|
-| `Nebi.Api` | all four module projects | composition root |
-| `AccessManagement.Presentation` | `AccessManagement.Core` | maps HTTP to use cases |
-| `AccessManagement.Infrastructure` | `AccessManagement.Core` | implements its ports |
-| `AccessManagement.Infrastructure` | `Nebi.Authorization` | the control plane authorises its own operations with the data plane |
-| `Nebi.Authorization` | `AccessManagement.Core` | reads configuration through the public read contract |
-| `AccessManagement.Core` | *nothing* | Core references neither Presentation, Infrastructure, nor the other module |
+| `Nebi.Api` | every module project | composition root |
+| `<Module>.Presentation` | `<Module>.Core` | maps HTTP to use cases |
+| `<Module>.Infrastructure` | `<Module>.Core` | implements its ports |
+| `<Module>.Infrastructure` | `Nebi.Authorization` | the control plane authorises its own operations with the data plane |
+| `<Module>.Core` | `Nebi.AccessManagement.MockData` | records, draft, view, write port |
+| `Nebi.Authorization` | `Nebi.AccessManagement.MockData` | reads configuration through the public read contract |
+| `Nebi.AccessManagement.MockData` | *nothing* | references no module and not the engine |
 
-Acyclic: the only edges between modules are `Authorization → AccessManagement.Core` and
-`AccessManagement.Infrastructure → Authorization`. `AccessManagement.Core` references neither, so
-the two cannot close a loop. `ModuleBoundaryTests` asserts all of this by reflection, so a stray
-project reference fails a test rather than being discovered when the modules need separating.
+Acyclic: the only edges between modules are `Authorization → MockData` and
+`<Module>.Infrastructure → Authorization`. `MockData` references neither, so the two cannot close a
+loop. No product module references another product module. `ProjectBoundaryTests` and
+`ModuleBoundaryTests` assert all of this, so a stray project reference fails a test rather than
+being discovered when the modules need separating.
 
 ---
 

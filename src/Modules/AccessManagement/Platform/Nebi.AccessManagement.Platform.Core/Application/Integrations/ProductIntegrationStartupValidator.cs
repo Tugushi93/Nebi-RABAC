@@ -1,5 +1,5 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 
 namespace Nebi.AccessManagement.Platform.Core.Application.Integrations;
 

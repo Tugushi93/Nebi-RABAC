@@ -1,7 +1,7 @@
 using System.Collections.Frozen;
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 
-namespace Nebi.AccessManagement.Core.PublicContracts;
+namespace Nebi.AccessManagement.MockData.PublicContracts;
 
 /// <summary>
 /// The public read contract of the AccessManagement module.

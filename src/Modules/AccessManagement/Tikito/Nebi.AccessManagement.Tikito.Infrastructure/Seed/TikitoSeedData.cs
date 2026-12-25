@@ -1,6 +1,6 @@
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Tikito.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.Tikito.Core.Domain.Catalog;
 using static Nebi.AccessManagement.Tikito.Core.Domain.Catalog.TikitoPermissionCatalog;
 

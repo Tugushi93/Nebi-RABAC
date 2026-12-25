@@ -1,6 +1,6 @@
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.CRM.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.CRM.Core.Domain.Catalog;
 using static Nebi.AccessManagement.CRM.Core.Domain.Catalog.CrmPermissionCatalog;
 

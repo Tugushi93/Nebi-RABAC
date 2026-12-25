@@ -1,9 +1,9 @@
-using ScopeKind = Nebi.AccessManagement.Core.Domain.Entities.ScopeKind;
+using ScopeKind = Nebi.AccessManagement.MockData.Domain.Entities.ScopeKind;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Tikito.Core;
 using Nebi.AccessManagement.Tikito.Core.Application.Abstractions;
 using Nebi.AccessManagement.Tikito.Infrastructure;

@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using Nebi.AccessManagement.MockData.Development;
 using Microsoft.Extensions.DependencyInjection;
-using Nebi.AccessManagement.Core.Domain.Ports;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Ports;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Platform.Core.Application.Abstractions;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.AccessManagement.Platform.Infrastructure.Authorization;
@@ -43,12 +45,14 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.Configure<ProxyAlignmentOptions>(configuration.GetSection(ProxyAlignmentOptions.SectionName));
+        services.Configure<SeedProfileOptions>(configuration.GetSection(SeedProfileOptions.SectionName));
         services.TryAddSingletonTimeProvider();
 
         services.AddSingleton(provider => ActivatorUtilities.CreateInstance<InMemoryAccessConfigurationStore>(
             provider,
             initialConfiguration ?? AccessConfigurationSeed.Compose(
-                provider.GetServices<IAccessConfigurationSeedContribution>())));
+                provider.GetServices<IAccessConfigurationSeedContribution>(),
+                provider.GetRequiredService<IOptions<SeedProfileOptions>>().Value.Resolve())));
 
         services.AddSingleton<IAccessConfigurationStore>(
             provider => provider.GetRequiredService<InMemoryAccessConfigurationStore>());

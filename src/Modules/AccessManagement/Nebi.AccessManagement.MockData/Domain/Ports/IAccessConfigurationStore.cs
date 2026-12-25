@@ -1,7 +1,7 @@
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.PublicContracts;
 
-namespace Nebi.AccessManagement.Core.Domain.Ports;
+namespace Nebi.AccessManagement.MockData.Domain.Ports;
 
 /// <summary>
 /// The authoritative store of access configuration.

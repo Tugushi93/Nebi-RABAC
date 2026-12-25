@@ -1,5 +1,5 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using Nebi.AccessManagement.Core.Application;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using Nebi.AccessManagement.MockData.Application;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Context.GetAccessManagementContext;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationAdministrators.RevokeOrganizationAdministrator;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationProducts.DisableOrganizationProduct;
@@ -63,7 +63,7 @@ public class AccessManagementContextTests
         // per request, which is the whole of product and organization switching.
         using var host = new PlatformTestHost(TestSeed.With(tables => tables with
         {
-            GroupMemberships = [.. tables.GroupMemberships, new Nebi.AccessManagement.Core.Domain.Entities.GroupMembership("mem-giorgi-b", "grp-b-access-managers")]
+            GroupMemberships = [.. tables.GroupMemberships, new Nebi.AccessManagement.MockData.Domain.Entities.GroupMembership("mem-giorgi-b", "grp-b-access-managers")]
         }));
 
         var ambiguous = host.Handler<GetAccessManagementContextHandler>().Handle(Query("user-giorgi", null, "org-a", "org-b"));
@@ -154,9 +154,9 @@ public class AccessManagementContextTests
         // The auditor template carries directory.read and audit.read only.
         using var host = new PlatformTestHost(TestSeed.With(tables => tables with
         {
-            Groups = [.. tables.Groups, new Nebi.AccessManagement.Core.Domain.Entities.Group("grp-a-auditors", "Auditors", "access", "org-a")],
-            Assignments = [.. tables.Assignments, new Nebi.AccessManagement.Core.Domain.Entities.Assignment("assignment-a-auditor", "org-a", "grp-a-auditors", "role-a-access-auditor")],
-            GroupMemberships = [.. tables.GroupMemberships, new Nebi.AccessManagement.Core.Domain.Entities.GroupMembership("mem-bidzina-a", "grp-a-auditors")]
+            Groups = [.. tables.Groups, new Nebi.AccessManagement.MockData.Domain.Entities.Group("grp-a-auditors", "Auditors", "access", "org-a")],
+            Assignments = [.. tables.Assignments, new Nebi.AccessManagement.MockData.Domain.Entities.Assignment("assignment-a-auditor", "org-a", "grp-a-auditors", "role-a-access-auditor")],
+            GroupMemberships = [.. tables.GroupMemberships, new Nebi.AccessManagement.MockData.Domain.Entities.GroupMembership("mem-bidzina-a", "grp-a-auditors")]
         }));
 
         var context = host.Handler<GetAccessManagementContextHandler>().Handle(Query("user-bidzina", "org-a", "org-a")).Value!;

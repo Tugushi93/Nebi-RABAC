@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.HR.Core.Application.Features.Scopes.ConfigureAssignmentScope;
 using Nebi.AccessManagement.HR.Infrastructure.Integrations;
 using Nebi.AccessManagement.HR.UnitTests.Fixtures;

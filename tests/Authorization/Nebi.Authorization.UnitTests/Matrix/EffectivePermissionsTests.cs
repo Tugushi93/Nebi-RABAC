@@ -86,7 +86,7 @@ public class EffectivePermissionsTests
     public void A_switched_off_context_keeps_the_configuration_and_makes_every_key_ineffective_for_that_reason(string gate, string reason)
     {
         var tables = Configured().Build();
-        var disabled = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled;
+        var disabled = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled;
 
         tables = gate switch
         {
@@ -118,7 +118,7 @@ public class EffectivePermissionsTests
     public void The_context_summary_reports_each_gate_separately_even_when_an_earlier_one_failed()
     {
         var tables = Configured().Build();
-        var disabled = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled;
+        var disabled = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled;
 
         var result = TestEngine.Create(tables with
         {
@@ -175,7 +175,7 @@ public class EffectivePermissionsTests
         var result = TestEngine.Create(tables with
         {
             OrganizationMemberships = [.. tables.OrganizationMemberships.Select(membership =>
-                membership.UserId == Manager ? membership with { Status = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled } : membership)]
+                membership.UserId == Manager ? membership with { Status = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled } : membership)]
         }).GetEffectivePermissions(Of(Manager));
 
         Assert.Equal("Disabled", result.Context.MembershipStatus);
@@ -237,7 +237,7 @@ public class EffectivePermissionsTests
     public void A_key_retired_from_the_catalog_is_configured_but_ineffective_as_unknown_permission()
     {
         var engine = HrScenario()
-            .Permission("hr.employee.delete", Hr, Nebi.AccessManagement.Core.Domain.Entities.ScopeDimension.Person, active: false)
+            .Permission("hr.employee.delete", Hr, Nebi.AccessManagement.MockData.Domain.Entities.ScopeDimension.Person, active: false)
             .RolePermission("role-a-manager", "hr.employee.delete")
             .Assign("asg-manager", "grp-a-managers", "role-a-manager", Everyone)
             .Engine();
@@ -248,6 +248,20 @@ public class EffectivePermissionsTests
         Assert.DoesNotContain("hr.employee.delete", result.EffectivePermissions);
         Assert.Contains(result.IneffectivePermissions, entry => entry.PermissionKey == "hr.employee.delete" && entry.Reason == DecisionReasonCodes.UnknownPermission);
         Assert.Equal(DecisionReasonCodes.UnknownPermission, engine.Person(Manager, OrgA, Hr, "hr.employee.delete", Finance1).Reason);
+    }
+
+    [Fact]
+    public void A_key_whose_catalog_entry_is_retired_but_still_present_is_configured_but_ineffective_as_unknown_permission()
+    {
+        // Not removed from the catalog: still there, switched off. The role still carries it.
+        var engine = Configured().RetirePermission(ProfileRead).Engine();
+
+        var result = engine.GetEffectivePermissions(Of(Manager));
+
+        Assert.Contains(ProfileRead, result.ConfiguredPermissions);
+        Assert.DoesNotContain(ProfileRead, result.EffectivePermissions);
+        Assert.Contains(result.IneffectivePermissions, entry => entry.PermissionKey == ProfileRead && entry.Reason == DecisionReasonCodes.UnknownPermission);
+        Assert.Equal(DecisionReasonCodes.UnknownPermission, engine.Decide(Manager, OrgA, Hr, ProfileRead).Reason);
     }
 
     [Fact]

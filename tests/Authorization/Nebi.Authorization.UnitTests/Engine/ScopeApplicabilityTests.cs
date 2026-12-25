@@ -87,7 +87,6 @@ public class ScopeApplicabilityTests
     [Theory]
     [InlineData(ScopeKind.Self, ScopeDimension.Person)]
     [InlineData(ScopeKind.EveryoneInOrganization, ScopeDimension.Person)]
-    [InlineData(ScopeKind.AllBrandsOfOrganization, ScopeDimension.Brand)]
     public void A_row_that_takes_no_value_has_nothing_to_dangle(ScopeKind kind, ScopeDimension dimension)
     {
         // These take their meaning from the asker and the assignment, so there is no reference to
@@ -95,6 +94,33 @@ public class ScopeApplicabilityTests
         // property of the caller and the decision reports it per target.
         Assert.True(ScopeEvaluator.HasApplicableScope(
             new StubSnapshot(), Assignment(new AuthorizationScopeRow("s1", kind, null)), dimension));
+    }
+
+    [Fact]
+    public void The_all_brands_wildcard_is_a_reach_only_while_the_product_has_an_available_brand()
+    {
+        // The wildcard names no brand, but it stands for the brands available to the product here
+        // and now. With none, every decision on it is refused as unavailable, so it is not a reach
+        // the summary may count (2026-12-25 correction: previously counted unconditionally).
+        var row = new AuthorizationScopeRow("s1", ScopeKind.AllBrandsOfOrganization, null);
+
+        Assert.False(ScopeEvaluator.HasApplicableScope(new StubSnapshot(), Assignment(row), ScopeDimension.Brand));
+        Assert.True(ScopeEvaluator.HasApplicableScope(new StubSnapshot { Brands = { "brand-a-1" } }, Assignment(row), ScopeDimension.Brand));
+    }
+
+    [Fact]
+    public void A_brand_row_naming_a_brand_the_product_cannot_use_is_not_a_reach()
+    {
+        // The brand exists on the platform; it is simply not available to this product here.
+        var snapshot = new StubSnapshot { Brands = { "brand-a-1" }, UnavailableBrands = { "brand-a-1" } };
+
+        Assert.False(ScopeEvaluator.HasApplicableScope(
+            snapshot, Assignment(new AuthorizationScopeRow("s1", ScopeKind.Brand, "brand-a-1")), ScopeDimension.Brand));
+        Assert.True(ScopeEvaluator.HasOnlyUnavailableBrandScope(
+            snapshot, Assignment(new AuthorizationScopeRow("s1", ScopeKind.Brand, "brand-a-1"))));
+        // A row naming a brand that does not exist at all is dangling, not unavailable.
+        Assert.False(ScopeEvaluator.HasOnlyUnavailableBrandScope(
+            snapshot, Assignment(new AuthorizationScopeRow("s1", ScopeKind.Brand, "brand-nowhere"))));
     }
 
     [Fact]
@@ -130,7 +156,11 @@ public class ScopeApplicabilityTests
 
         public HashSet<string> Brands { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public bool DirectoryGroupExists(string directoryGroupId) => DirectoryGroups.Contains(directoryGroupId);
+        /// <summary>Brands that exist on the platform but are not available to the product.</summary>
+        public HashSet<string> UnavailableBrands { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public AuthorizationDirectoryGroup? FindDirectoryGroup(string directoryGroupId)
+            => DirectoryGroups.Contains(directoryGroupId) ? new AuthorizationDirectoryGroup(directoryGroupId, "org-a") : null;
 
         public AuthorizationEmployee? FindEmployee(string employeeId)
             => Employees.Contains(employeeId) ? new AuthorizationEmployee(employeeId, "org-a", null) : null;
@@ -159,9 +189,11 @@ public class ScopeApplicabilityTests
 
         public bool IsProductSubscribed(string organizationId, string productId) => false;
 
-        public bool IsBrandAvailable(string organizationId, string productId, string brandId) => Brands.Contains(brandId);
+        public bool IsBrandAvailable(string organizationId, string productId, string brandId)
+            => Brands.Contains(brandId) && !UnavailableBrands.Contains(brandId);
 
-        public IReadOnlyList<string> GetAvailableBrandIds(string organizationId, string productId) => [.. Brands.Order(StringComparer.Ordinal)];
+        public IReadOnlyList<string> GetAvailableBrandIds(string organizationId, string productId)
+            => [.. Brands.Where(brand => !UnavailableBrands.Contains(brand)).Order(StringComparer.Ordinal)];
 
         public IReadOnlyList<AuthorizationEmployee> FindEmployeesOfUser(string userId, string organizationId) => [];
     }

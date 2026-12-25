@@ -1,12 +1,12 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using ScopeDimension = Nebi.AccessManagement.Core.Domain.Entities.ScopeDimension;
-using ScopeKind = Nebi.AccessManagement.Core.Domain.Entities.ScopeKind;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using ScopeDimension = Nebi.AccessManagement.MockData.Domain.Entities.ScopeDimension;
+using ScopeKind = Nebi.AccessManagement.MockData.Domain.Entities.ScopeKind;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.Domain.Ports;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Ports;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Platform.Core;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.AccessManagement.Platform.Infrastructure;

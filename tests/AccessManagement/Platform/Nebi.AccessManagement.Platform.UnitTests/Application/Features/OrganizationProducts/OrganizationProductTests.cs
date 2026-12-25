@@ -1,7 +1,7 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.Domain.Ports;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Ports;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationProducts.DisableOrganizationProduct;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationProducts.EnableOrganizationProduct;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationProducts.GetOrganizationProducts;
@@ -153,5 +153,51 @@ public class OrganizationProductTests
         }
 
         Assert.True(host.Decide("user-nino", TestProducts.Standard, TestProducts.StandardPermission).Allowed);
+    }
+
+    [Fact]
+    public void Enabling_an_already_enabled_product_and_disabling_an_already_disabled_one_write_no_second_audit_record()
+    {
+        using var host = new PlatformTestHost();
+        var enable = host.Handler<EnableOrganizationProductHandler>();
+        var disable = host.Handler<DisableOrganizationProductHandler>();
+
+        Assert.True(enable.Handle(Platform, "org-b", TestProducts.Scoped, null).Succeeded);
+        Assert.True(enable.Handle(Platform, "org-b", TestProducts.Scoped, null).Succeeded);
+        Assert.Single(host.Reader.GetCurrent().AuditRecords, record => record.Action == "organization.product.enabled" && record.OrganizationId == "org-b" && record.ProductId == TestProducts.Scoped);
+
+        var first = disable.Handle(Platform, "org-b", TestProducts.Scoped, null);
+        Assert.True(first.Succeeded);
+        Assert.False(first.Value!.Available);
+        var second = disable.Handle(Platform, "org-b", TestProducts.Scoped, null);
+        Assert.True(second.Succeeded);
+        Assert.False(second.Value!.Available);
+        Assert.Equal("Disabled", second.Value.Status);
+
+        var view = host.Reader.GetCurrent();
+        Assert.Single(view.AuditRecords, record => record.Action == "organization.product.disabled" && record.OrganizationId == "org-b" && record.ProductId == TestProducts.Scoped);
+        Assert.False(view.IsProductEnabledForOrganization("org-b", TestProducts.Scoped));
+    }
+
+    [Fact]
+    public void Re_enabling_an_enabled_product_still_provisions_a_template_that_appeared_since_and_records_it()
+    {
+        using var host = new PlatformTestHost();
+        var enable = host.Handler<EnableOrganizationProductHandler>();
+        Assert.True(enable.Handle(Platform, "org-b", TestProducts.Scoped, null).Succeeded);
+
+        // A new Default role template for the product appears after the activation.
+        var added = host.Store.Commit(new CommitContext(Platform, TestProducts.Scoped, null, null), draft =>
+        {
+            draft.RoleTemplates.Add(new RoleTemplate("tmpl-" + TestProducts.Scoped + "-late", TestProducts.Scoped, "Late template"));
+            return MutationOutcome.Changed(new AuditEntry("test.template.added", nameof(RoleTemplate), "late"));
+        });
+        Assert.True(added.Succeeded);
+
+        Assert.True(enable.Handle(Platform, "org-b", TestProducts.Scoped, null).Succeeded);
+
+        var view = host.Reader.GetCurrent();
+        Assert.Equal(2, view.GetRolesOfOrganization("org-b").Count(role => role.ProductId == TestProducts.Scoped));
+        Assert.Equal(2, view.AuditRecords.Count(record => record.Action == "organization.product.enabled" && record.OrganizationId == "org-b" && record.ProductId == TestProducts.Scoped));
     }
 }

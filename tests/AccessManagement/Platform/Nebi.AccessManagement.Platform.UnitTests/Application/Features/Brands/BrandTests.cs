@@ -1,9 +1,9 @@
-using EntityStatus = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus;
-using ScopeDimension = Nebi.AccessManagement.Core.Domain.Entities.ScopeDimension;
-using ScopeKind = Nebi.AccessManagement.Core.Domain.Entities.ScopeKind;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.PublicContracts;
+using EntityStatus = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus;
+using ScopeDimension = Nebi.AccessManagement.MockData.Domain.Entities.ScopeDimension;
+using ScopeKind = Nebi.AccessManagement.MockData.Domain.Entities.ScopeKind;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.CreateBrand;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.GetBrands;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.RenameBrand;

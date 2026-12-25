@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 
 namespace Nebi.AccessManagement.Platform.Core.Application.Integrations;
 

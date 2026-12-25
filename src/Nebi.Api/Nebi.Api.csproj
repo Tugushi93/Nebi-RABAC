@@ -25,7 +25,7 @@
     process. Nothing references a sibling product.
   -->
   <ItemGroup>
-    <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Nebi.AccessManagement.MockData\Nebi.AccessManagement.MockData.csproj" />
     <ProjectReference Include="..\Modules\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
 
     <ProjectReference Include="..\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Core\Nebi.AccessManagement.Platform.Core.csproj" />

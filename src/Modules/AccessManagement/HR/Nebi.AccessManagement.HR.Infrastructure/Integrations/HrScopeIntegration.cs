@@ -1,5 +1,5 @@
 using Nebi.AccessManagement.HR.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.HR.Core.Domain.Services;
 
 namespace Nebi.AccessManagement.HR.Infrastructure.Integrations;

@@ -1,5 +1,5 @@
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.Domain.Entities;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.Domain.Entities;
 using Nebi.AccessManagement.HR.Core.Application.Features.Assignments.RemoveAssignment;
 using Nebi.AccessManagement.HR.Core.Application.Features.Groups.DeleteGroup;
 using Nebi.AccessManagement.HR.Core.Application.Features.Scopes.ConfigureAssignmentScope;

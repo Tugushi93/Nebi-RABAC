@@ -10,7 +10,7 @@
     transport, no persistence, no product.
   -->
   <ItemGroup>
-    <ProjectReference Include="..\..\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\Nebi.AccessManagement.MockData\Nebi.AccessManagement.MockData.csproj" />
   </ItemGroup>
 
   <ItemGroup>

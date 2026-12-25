@@ -1,5 +1,5 @@
 using Nebi.AccessManagement.Tikito.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.MockData.Domain.Ports;
 
 namespace Nebi.AccessManagement.Tikito.Core.Application.Abstractions;
 

@@ -12,7 +12,7 @@
   -->
   <ItemGroup>
     <ProjectReference Include="..\Nebi.AccessManagement.Tikito.Core\Nebi.AccessManagement.Tikito.Core.csproj" />
-    <ProjectReference Include="..\..\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\Nebi.AccessManagement.MockData\Nebi.AccessManagement.MockData.csproj" />
     <ProjectReference Include="..\..\..\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
   </ItemGroup>
 

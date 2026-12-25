@@ -1,4 +1,4 @@
-namespace Nebi.AccessManagement.Core.Application;
+namespace Nebi.AccessManagement.MockData.Application;
 
 /// <summary>
 /// Why an administrative operation did not succeed.

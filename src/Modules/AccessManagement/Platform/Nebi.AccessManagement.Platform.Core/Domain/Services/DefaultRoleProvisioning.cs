@@ -1,6 +1,6 @@
-using Nebi.AccessManagement.Core.Domain;
-using Nebi.AccessManagement.Core.Domain.Entities;
-using Nebi.AccessManagement.Core.Domain.Services;
+using Nebi.AccessManagement.MockData.Domain;
+using Nebi.AccessManagement.MockData.Domain.Entities;
+using Nebi.AccessManagement.MockData.Domain.Services;
 
 namespace Nebi.AccessManagement.Platform.Core.Domain.Services;
 

@@ -1,4 +1,4 @@
-using Nebi.AccessManagement.Core.Application;
+using Nebi.AccessManagement.MockData.Application;
 
 namespace Nebi.AccessManagement.Chat.Core.Application.Abstractions;
 

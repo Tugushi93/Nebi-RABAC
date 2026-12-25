@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.Authorization.Features.Decide;
-using AmEntities = Nebi.AccessManagement.Core.Domain.Entities;
+using AmEntities = Nebi.AccessManagement.MockData.Domain.Entities;
 
 namespace Nebi.Authorization.DataAccess;
 
@@ -109,8 +109,10 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
             => _view.FindOrganizationProduct(organizationId, productId) is
                 { Status: AmEntities.EntityStatus.Active };
 
-        public bool DirectoryGroupExists(string directoryGroupId)
-            => _view.FindDirectoryGroup(directoryGroupId) is not null;
+        public AuthorizationDirectoryGroup? FindDirectoryGroup(string directoryGroupId)
+            => _view.FindDirectoryGroup(directoryGroupId) is { } group
+                ? new AuthorizationDirectoryGroup(group.DirectoryGroupId, group.OrganizationId)
+                : null;
 
         private static AuthorizationEmployee? Map(AmEntities.Employee? employee)
             => employee is null

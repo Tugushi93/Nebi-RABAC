@@ -5,8 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Nebi.AccessManagement.Chat.Core;
 using Nebi.AccessManagement.Chat.Infrastructure;
 using Nebi.AccessManagement.Chat.Presentation;
-using Nebi.AccessManagement.Core.Application;
-using Nebi.AccessManagement.Core.PublicContracts;
+using Nebi.AccessManagement.MockData.Application;
+using Nebi.AccessManagement.MockData.PublicContracts;
 using Nebi.AccessManagement.CRM.Core;
 using Nebi.AccessManagement.CRM.Infrastructure;
 using Nebi.AccessManagement.CRM.Presentation;
@@ -115,7 +115,7 @@ public static class NebiApiHost
 
         // What each product declares about itself, handed to the platform. The products do not
         // reference the platform; this is the one place that knows both.
-        builder.Services.AddProductIntegrations();
+        builder.Services.AddProductIntegrations(builder.Configuration);
 
         // ---- the HTTP surface -------------------------------------------------------------------
         //

@@ -253,7 +253,7 @@ public class ContextGateMatrixTests
         {
             OrganizationMemberships = [.. tables.OrganizationMemberships.Select(membership =>
                 membership.MembershipId == AccessConfigurationBuilder.MembershipId(Bob, OrgA)
-                    ? membership with { Status = Nebi.AccessManagement.Core.Domain.Entities.EntityStatus.Disabled }
+                    ? membership with { Status = Nebi.AccessManagement.MockData.Domain.Entities.EntityStatus.Disabled }
                     : membership)]
         });
 
