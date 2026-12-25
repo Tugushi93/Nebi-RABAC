@@ -465,7 +465,7 @@ public class ProjectBoundaryTests
             .Select(candidate => candidate.Trim())
             .FirstOrDefault(candidate => candidate.StartsWith("namespace ", StringComparison.Ordinal));
 
-        return line?["namespace ".Length..].TrimEnd(';');
+        return line?["namespace ".Length..]?.TrimEnd(';');
     }
 
     private static bool IsInitOnly(MethodInfo setter)
