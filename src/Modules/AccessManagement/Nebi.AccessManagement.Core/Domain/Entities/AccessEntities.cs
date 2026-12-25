@@ -354,7 +354,36 @@ public sealed record Employee(
     string DisplayName,
     string? UserId);
 
-public sealed record Brand(string BrandId, string OrganizationId, string Name);
+/// <summary>
+/// A brand of one organization: the Brand target of a scope-bearing permission.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The platform owns a brand's existence and its status. A disabled brand is a target nothing
+/// reaches, through any product and any scope row, until it is enabled again.
+/// </para>
+/// <para>
+/// Which products of the organization the brand is available in is a separate fact, held as
+/// <see cref="OrganizationProductBrand"/> rows, so a brand can be live in one product and
+/// switched off in another without touching the brand itself.
+/// </para>
+/// </remarks>
+public sealed record Brand(string BrandId, string OrganizationId, string Name, EntityStatus Status = EntityStatus.Active);
+
+/// <summary>
+/// Whether one brand of an organization is available in one of the organization's products.
+/// </summary>
+/// <remarks>
+/// Authorization requires the brand to be active, this row to exist and be active, and the
+/// organization's subscription to the product to be active. Disabling the row denies at once;
+/// explicit Brand scope rows naming the brand in that product are revoked with it and are not
+/// restored by re-enabling, so an administrator reassigns them deliberately.
+/// </remarks>
+public sealed record OrganizationProductBrand(
+    string OrganizationId,
+    string ProductId,
+    string BrandId,
+    EntityStatus Status);
 
 // ---- audit ------------------------------------------------------------------------------------------
 

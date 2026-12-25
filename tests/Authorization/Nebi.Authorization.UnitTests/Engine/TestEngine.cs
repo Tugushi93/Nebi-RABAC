@@ -5,6 +5,7 @@ using Nebi.AccessManagement.Chat.Infrastructure.Seed;
 using Nebi.AccessManagement.Core.PublicContracts;
 using Nebi.AccessManagement.CRM.Infrastructure.Seed;
 using Nebi.AccessManagement.HR.Infrastructure.Seed;
+using Nebi.AccessManagement.Tikito.Infrastructure.Seed;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.AccessManagement.Platform.Infrastructure;
 using Nebi.AccessManagement.Platform.Infrastructure.Persistence;
@@ -49,7 +50,8 @@ internal static class TestEngine
         [
             new Contribution(HrSeedData.Tables),
             new Contribution(CrmSeedData.Tables),
-            new Contribution(ChatSeedData.Tables)
+            new Contribution(ChatSeedData.Tables),
+            new Contribution(TikitoSeedData.Tables)
         ]);
 
     private sealed class Contribution(AccessConfigurationTables tables) : IAccessConfigurationSeedContribution

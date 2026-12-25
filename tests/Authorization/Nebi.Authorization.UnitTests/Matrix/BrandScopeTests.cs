@@ -169,8 +169,8 @@ public class BrandScopeTests
         Assert.True(before.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Allowed);
         Assert.True(before.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand2).Allowed);
 
-        // Brand 4 is created later. Nothing was configured for it.
-        var after = builder.Brand("brand-4", OrgA).Engine();
+        // Brand 4 is created later and given to EgoFi at once. Nothing was configured for it.
+        var after = builder.Brand("brand-4", OrgA, EgoFi).Engine();
 
         Assert.True(after.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Allowed);
         Assert.True(after.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand2).Allowed);
@@ -271,9 +271,72 @@ public class BrandScopeTests
     {
         // This is the one reach that is explicitly "every brand of the organization", configured
         // as such by an administrator. A brand created later is a brand of the organization.
-        var result = AllBrandsRead().Brand("brand-4", OrgA).Engine().Brand(Merchant, OrgA, EgoFi, EgoFiRead, "brand-4");
+        var result = AllBrandsRead().Brand("brand-4", OrgA, EgoFi).Engine().Brand(Merchant, OrgA, EgoFi, EgoFiRead, "brand-4");
 
         Assert.True(result.Allowed);
+    }
+
+    [Fact]
+    public void All_brands_does_not_reach_a_brand_the_product_was_not_given()
+    {
+        // Brand 4 exists in org-a and is active; nobody gave it to EgoFi. The wildcard is over the
+        // brands EgoFi has in the organization, not over the organization's brands.
+        var result = AllBrandsRead().Brand("brand-4", OrgA, Tikito).Engine().Brand(Merchant, OrgA, EgoFi, EgoFiRead, "brand-4");
+
+        Assert.False(result.Allowed);
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, result.Reason);
+    }
+
+    [Fact]
+    public void A_disabled_brand_is_unavailable_through_every_reach()
+    {
+        var explicitRow = Brands().Assign("asg-explicit", "grp-a-egofi", "role-a-egofi-reader", BrandRow(Brand1)).DisableBrand(Brand1).Engine();
+        var wildcard = AllBrandsRead().DisableBrand(Brand1).Engine();
+
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, explicitRow.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Reason);
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, wildcard.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Reason);
+
+        // The other brands are untouched.
+        Assert.True(wildcard.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand2).Allowed);
+    }
+
+    [Fact]
+    public void A_brand_switched_off_for_one_product_stays_reachable_in_another()
+    {
+        var engine = Brands()
+            .Assign("asg-egofi", "grp-a-egofi", "role-a-egofi-reader", BrandRow(Brand1))
+            .Assign("asg-tikito", "grp-a-tikito", "role-a-tikito-reader", BrandRow(Brand1))
+            .BrandInProduct(Brand1, EgoFi, active: false)
+            .Engine();
+
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, engine.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Reason);
+        Assert.True(engine.Brand(Merchant, OrgA, Tikito, TikitoRead, Brand1).Allowed);
+    }
+
+    [Fact]
+    public void Enabling_a_brand_again_restores_only_what_is_still_configured()
+    {
+        // The engine decides over the rows it is given. The platform operation that disables a
+        // brand revokes the explicit rows naming it; here the rows are kept, to show that the
+        // availability check alone is what denied, and that it alone is what returns.
+        var builder = AllBrandsRead().DisableBrand(Brand1);
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, builder.Engine().Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Reason);
+
+        Assert.True(builder.EnableBrand(Brand1).Engine().Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand1).Allowed);
+    }
+
+    [Fact]
+    public void A_brand_of_the_organization_not_given_to_the_product_is_unavailable_not_outside()
+    {
+        // Distinct reasons for distinct remedies: outside-scope is fixed by a scope change,
+        // unavailable by a platform operation.
+        var engine = Brands()
+            .Brand("brand-unbox-only", OrgA, Unbox)
+            .Assign("asg-egofi", "grp-a-egofi", "role-a-egofi-reader", BrandRow(Brand1))
+            .Engine();
+
+        Assert.Equal(DecisionReasonCodes.TargetOutsideScope, engine.Brand(Merchant, OrgA, EgoFi, EgoFiRead, Brand2).Reason);
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, engine.Brand(Merchant, OrgA, EgoFi, EgoFiRead, "brand-unbox-only").Reason);
     }
 
     [Fact]
@@ -283,7 +346,7 @@ public class BrandScopeTests
         // the brand created afterwards tells them apart.
         var explicitRows = Brands()
             .Assign("asg-explicit", "grp-a-egofi", "role-a-egofi-reader", BrandRow(Brand1), BrandRow(Brand2), BrandRow(Brand3))
-            .Brand("brand-4", OrgA)
+            .Brand("brand-4", OrgA, EgoFi)
             .Engine();
 
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, explicitRows.Brand(Merchant, OrgA, EgoFi, EgoFiRead, "brand-4").Reason);

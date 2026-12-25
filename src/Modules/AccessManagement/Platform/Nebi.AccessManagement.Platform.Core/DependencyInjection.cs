@@ -2,6 +2,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Nebi.AccessManagement.Platform.Core.Application.Abstractions;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Audit.GetPlatformAudit;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.CreateBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.GetBrands;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.RenameBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.SetBrandStatus;
+using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands.DisableProductBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands.EnableProductBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands.GetProductBrands;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Context.GetAccessManagementContext;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationAdministrators.AssignOrganizationAdministrator;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationAdministrators.GetOrganizationAdministrators;
@@ -61,6 +68,15 @@ public static class DependencyInjection
         services.AddScoped<GetOrganizationProductsHandler>();
         services.AddScoped<EnableOrganizationProductHandler>();
         services.AddScoped<DisableOrganizationProductHandler>();
+
+        // Brands of an organization, and their availability per product
+        services.AddScoped<GetBrandsHandler>();
+        services.AddScoped<CreateBrandHandler>();
+        services.AddScoped<RenameBrandHandler>();
+        services.AddScoped<SetBrandStatusHandler>();
+        services.AddScoped<GetProductBrandsHandler>();
+        services.AddScoped<EnableProductBrandHandler>();
+        services.AddScoped<DisableProductBrandHandler>();
 
         // Organization administrators
         services.AddScoped<GetOrganizationAdministratorsHandler>();

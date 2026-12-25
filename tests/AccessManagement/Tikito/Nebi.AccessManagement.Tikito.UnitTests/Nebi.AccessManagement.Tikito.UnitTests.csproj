@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Nebi.AccessManagement.Tikito.UnitTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <!--
+    The Tikito use cases are exercised over the real configuration store and the real Authorization
+    engine, composed the way the host composes them, so a refusal here is a refusal for the reason
+    production would give. The platform's Core and Infrastructure are referenced because the
+    platform owns the one store, the brands and the registration contracts; no other product is
+    referenced.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Tikito\Nebi.AccessManagement.Tikito.Core\Nebi.AccessManagement.Tikito.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Tikito\Nebi.AccessManagement.Tikito.Infrastructure\Nebi.AccessManagement.Tikito.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Core\Nebi.AccessManagement.Platform.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Platform\Nebi.AccessManagement.Platform.Infrastructure\Nebi.AccessManagement.Platform.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\AccessManagement\Nebi.AccessManagement.Core\Nebi.AccessManagement.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\Modules\Authorization\Nebi.Authorization\Nebi.Authorization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

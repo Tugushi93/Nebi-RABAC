@@ -6,25 +6,16 @@ using Nebi.Business.IntegrationTests.Fixtures;
 namespace Nebi.Business.IntegrationTests.Clients;
 
 /// <summary>
-/// The HTTP surface of Nebi, as the three kinds of caller see it.
+/// The HTTP surface of the application, as a scenario calls it: development identity, Access
+/// Management, the platform tier, and the two Authorization endpoints a product would call.
 /// </summary>
-/// <remarks>
-/// <para>
-/// Three callers, three credentials, deliberately kept apart because confusing them is the exact
-/// mistake the authorization model exists to prevent:
-/// </para>
-/// <list type="bullet">
-/// <item><b>Development Identity</b> mints a real signed JWT. No credential.</item>
-/// <item><b>Access Management and Platform</b> are administrative APIs. Bearer token, and the
-/// context in the query string.</item>
-/// <item><b>Authorization</b> is service-to-service. No user token at all: the user it asks about
-/// is data in the body.</item>
-/// </list>
-/// </remarks>
 public sealed class NebiClient : IDisposable
 {
     private const string AccessManagement = "/api/access-management";
     private const string Platform = "/api/platform";
+
+    /// <summary>The application context an administrative session names.</summary>
+    public const string AdministrativeContext = "access-management";
 
     private readonly HttpClient _http;
 
@@ -32,23 +23,17 @@ public sealed class NebiClient : IDisposable
 
     // ---- development identity ----------------------------------------------------------------
 
-    /// <summary>
-    /// Mints a real token for a seeded user through <c>POST /dev/token</c>.
-    /// </summary>
-    /// <remarks>
-    /// The module reads the user's memberships from the access configuration and asserts nothing
-    /// else, so a token cannot say more than the configuration already says. The same JWT bearer
-    /// handler that would validate a token from the identity provider validates this one.
-    /// </remarks>
-    public async Task<string> IssueTokenAsync(string userId)
+    /// <summary>A token for one user in one organization and one application context, or an exception describing the refusal.</summary>
+    public async Task<string> IssueTokenAsync(string userId, string? organizationId, string productId = AdministrativeContext)
     {
-        var response = await _http.PostAsJsonAsync("/dev/token", new { userId });
+        var response = await _http.PostAsJsonAsync("/dev/token", new { userId, organizationId, productId });
         var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
         {
             throw new InvalidOperationException(
-                $"Could not issue a development token for '{userId}'. HTTP {(int)response.StatusCode}: {body}");
+                $"Could not issue a development token for '{userId}' in '{organizationId ?? "(no organization)"}' " +
+                $"for '{productId}'. HTTP {(int)response.StatusCode}: {body}");
         }
 
         return JsonDocument.Parse(body).RootElement.GetProperty("accessToken").GetString()!;
@@ -56,19 +41,12 @@ public sealed class NebiClient : IDisposable
 
     public Task<NebiResponse> GetDevelopmentUsersAsync() => SendAsync(HttpMethod.Get, "/dev/users", null, null);
 
-    /// <summary>Asks for a token without going through the helper, so a failure can be asserted.</summary>
-    public Task<NebiResponse> RequestTokenAsync(string userId)
-        => SendAsync(HttpMethod.Post, "/dev/token", null, new { userId });
+    /// <summary>The raw token request, for scenarios that assert on the refusal or the token itself.</summary>
+    public Task<NebiResponse> RequestTokenAsync(string? userId, string? organizationId, string? productId)
+        => SendAsync(HttpMethod.Post, "/dev/token", null, new { userId, organizationId, productId });
 
     // ---- access management ---------------------------------------------------------------------
 
-    /// <summary>
-    /// A cross-product Access Management call.
-    /// </summary>
-    /// <param name="route">
-    /// The path under <c>/api/access-management</c>, such as "/context" or "/products". Only the
-    /// routes that belong to no single product go through this overload.
-    /// </param>
     public Task<NebiResponse> AccessAsync(
         HttpMethod method,
         string route,
@@ -77,15 +55,6 @@ public sealed class NebiClient : IDisposable
         object? body = null)
         => SendAsync(method, AccessManagement + route + Suffix(query), token, body);
 
-    /// <summary>
-    /// A product-scoped Access Management call.
-    /// </summary>
-    /// <param name="route">The path under the product prefix, such as "/groups/grp-x".</param>
-    /// <param name="context">
-    /// Which product and organization. The product goes in the path and the organization in the
-    /// query, which is the contract the API states: a caller chooses the product by choosing the
-    /// route, and there is no request field that could name a different one.
-    /// </param>
     public Task<NebiResponse> AccessAsync(
         HttpMethod method,
         string route,
@@ -96,7 +65,6 @@ public sealed class NebiClient : IDisposable
 
     // ---- platform ------------------------------------------------------------------------------
 
-    /// <summary>A platform administration call. Requires platform authority, not an access.* key.</summary>
     public Task<NebiResponse> PlatformAsync(
         HttpMethod method,
         string route,
@@ -106,13 +74,6 @@ public sealed class NebiClient : IDisposable
 
     // ---- authorization ---------------------------------------------------------------------------
 
-    /// <summary>
-    /// Asks <c>POST /authz/decide</c> exactly as a product gateway does.
-    /// </summary>
-    /// <remarks>
-    /// No bearer token: this is service-to-service, and the subject is <paramref name="userId"/>
-    /// in the body. A 200 means the service answered, never that the answer was yes.
-    /// </remarks>
     public async Task<AuthorizationDecision> DecideAsync(
         string userId,
         string organizationId,
@@ -141,10 +102,31 @@ public sealed class NebiClient : IDisposable
             body["target"] = new { type = targetType, id = targetId };
         }
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/authz/decide")
+        return new AuthorizationDecision(await PostInternalAsync("/authz/decide", body, serviceToken));
+    }
+
+    /// <summary>What a product service asks before it lists a collection.</summary>
+    public async Task<ScopeResolution> ResolveScopeAsync(
+        string userId,
+        string organizationId,
+        string productId,
+        string permissionKey,
+        string? serviceToken = null)
+    {
+        var body = new Dictionary<string, object?>
         {
-            Content = JsonContent.Create(body)
+            ["userId"] = userId,
+            ["organizationId"] = organizationId,
+            ["productId"] = productId,
+            ["permissionKey"] = permissionKey
         };
+
+        return new ScopeResolution(await PostInternalAsync("/authz/resolve-scope", body, serviceToken));
+    }
+
+    private async Task<NebiResponse> PostInternalAsync(string path, object body, string? serviceToken)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
 
         if (serviceToken is not null)
         {
@@ -152,19 +134,12 @@ public sealed class NebiClient : IDisposable
         }
 
         var response = await _http.SendAsync(request);
-        var text = await response.Content.ReadAsStringAsync();
 
-        return new AuthorizationDecision(new NebiResponse(response.StatusCode, text));
+        return new NebiResponse(response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
     // ---- plumbing --------------------------------------------------------------------------------
 
-    /// <summary>The product and organization an administrative call runs in.</summary>
-    /// <remarks>
-    /// The product used to be a query parameter alongside the organization. It is now the route
-    /// prefix, so the two live in different halves of the URL and this is what keeps the step
-    /// definitions from having to know which is which.
-    /// </remarks>
     public static ProductRoute Context(string productId, string organizationId, string? extra = null)
         => new(
             productId,
@@ -195,9 +170,33 @@ public sealed class NebiClient : IDisposable
     public void Dispose() => _http.Dispose();
 }
 
-/// <summary>Which product a call is addressed to, and what else travels in the query.</summary>
-/// <param name="ProductId">Becomes the route prefix: <c>/api/access-management/{ProductId}/...</c>.</param>
 public sealed record ProductRoute(string ProductId, string Query);
+
+/// <summary>The answer of <c>POST /authz/resolve-scope</c>, as a scenario reads it.</summary>
+public sealed record ScopeResolution(NebiResponse Response)
+{
+    public int StatusCode => Response.StatusCode;
+
+    public bool Allowed => Response.Json.GetProperty("allowed").GetBoolean();
+
+    public string Reason => Response.Json.GetProperty("reason").GetString()!;
+
+    public JsonElement? Scope
+        => Response.Json.TryGetProperty("scope", out var scope) && scope.ValueKind != JsonValueKind.Null ? scope : null;
+
+    public string? Kind => Scope?.GetProperty("kind").GetString();
+
+    public string? Dimension => Scope?.GetProperty("dimension").GetString();
+
+    public IReadOnlyList<string> Via => [.. Response.Json.GetProperty("via").EnumerateArray().Select(entry => entry.GetString()!)];
+
+    public IReadOnlyList<string> Ids(string property)
+        => Scope is { } scope
+            ? [.. scope.GetProperty(property).EnumerateArray().Select(entry => entry.GetString()!)]
+            : [];
+
+    public bool Flag(string property) => Scope is { } scope && scope.GetProperty(property).GetBoolean();
+}
 
 /// <summary>
 /// One answer from the decision endpoint.

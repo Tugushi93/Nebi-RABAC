@@ -17,6 +17,12 @@ namespace Nebi.AccessManagement.HR.Core.Domain.Catalog;
 /// permission the product own code depends on, which is better found at startup than by the
 /// administrator who cannot attach it.
 /// </para>
+/// <para>
+/// <c>hr.employee.list</c> is a collection permission over the Person dimension: a user lists
+/// only the employees inside their reach. It is resolved through <c>POST /authz/resolve-scope</c>
+/// rather than decided over one target, and it is independent of <c>hr.employee.read</c>:
+/// neither key implies the other. <c>hr.profile.read</c> is the one key with no dimension.
+/// </para>
 /// </remarks>
 public static class HrPermissionCatalog
 {
@@ -32,7 +38,7 @@ public static class HrPermissionCatalog
     public static IReadOnlyList<HrPermissionDefinition> All { get; } =
     [
         new(ProfileRead, ScopeDimension.None, EntityStatus.Active),
-        new(EmployeeList, ScopeDimension.None, EntityStatus.Active),
+        new(EmployeeList, ScopeDimension.Person, EntityStatus.Active),
         new(EmployeeRead, ScopeDimension.Person, EntityStatus.Active),
         new(EmployeeUpdate, ScopeDimension.Person, EntityStatus.Active),
         new(VacationApprove, ScopeDimension.Person, EntityStatus.Active),

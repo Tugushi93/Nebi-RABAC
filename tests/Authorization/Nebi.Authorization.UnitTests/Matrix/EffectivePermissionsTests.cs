@@ -34,7 +34,7 @@ public class EffectivePermissionsTests
         var result = engine.GetEffectivePermissions(Of(Manager));
 
         Assert.Equal(DecisionReasonCodes.Allowed, result.Reason);
-        Assert.Equal([BrandReportRead, EmployeeList, EmployeeRead, EmployeeUpdate], result.ConfiguredPermissions);
+        Assert.Equal([BrandReportRead, EmployeeList, EmployeeRead, EmployeeUpdate, ProfileRead], result.ConfiguredPermissions);
         Assert.Equal(result.ConfiguredPermissions, result.EffectivePermissions);
         Assert.Empty(result.IneffectivePermissions);
 
@@ -49,7 +49,7 @@ public class EffectivePermissionsTests
         Assert.Equal("grp-a-managers", manager.GroupName);
         Assert.Equal("role-a-manager", manager.RoleId);
         Assert.Equal("role-a-manager", manager.RoleName);
-        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate], manager.PermissionKeys);
+        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate, ProfileRead], manager.PermissionKeys);
         var reach = Assert.Single(manager.Scopes);
         Assert.Equal("DirectoryGroup", reach.Kind);
         Assert.Equal(DgFinance, reach.Value);
@@ -102,14 +102,15 @@ public class EffectivePermissionsTests
         var result = engine.GetEffectivePermissions(Of(Manager));
 
         Assert.Equal(reason, result.Reason);
-        Assert.Equal([BrandReportRead, EmployeeList, EmployeeRead, EmployeeUpdate], result.ConfiguredPermissions);
+        Assert.Equal([BrandReportRead, EmployeeList, EmployeeRead, EmployeeUpdate, ProfileRead], result.ConfiguredPermissions);
         Assert.Empty(result.EffectivePermissions);
-        Assert.Equal(4, result.IneffectivePermissions.Count);
+        Assert.Equal(5, result.IneffectivePermissions.Count);
         Assert.All(result.IneffectivePermissions, entry => Assert.Equal(reason, entry.Reason));
         Assert.Equal(2, result.Assignments.Count);
 
         // And the decision refuses for the same reason, target or no target.
-        Assert.Equal(reason, engine.Decide(Manager, OrgA, Hr, EmployeeList).Reason);
+        Assert.Equal(reason, engine.Decide(Manager, OrgA, Hr, ProfileRead).Reason);
+        Assert.Equal(reason, engine.ResolveScope(new ScopeResolutionInput { UserId = Manager, OrganizationId = OrgA, ProductId = Hr, PermissionKey = EmployeeList }).Reason);
         Assert.Equal(reason, engine.Person(Manager, OrgA, Hr, EmployeeUpdate, Finance1).Reason);
     }
 
@@ -178,7 +179,7 @@ public class EffectivePermissionsTests
         }).GetEffectivePermissions(Of(Manager));
 
         Assert.Equal("Disabled", result.Context.MembershipStatus);
-        Assert.Equal(4, result.ConfiguredPermissions.Count);
+        Assert.Equal(5, result.ConfiguredPermissions.Count);
     }
 
     // ---- the key itself ------------------------------------------------------------------------------------------------
@@ -191,14 +192,16 @@ public class EffectivePermissionsTests
         var result = engine.GetEffectivePermissions(Of(Manager));
 
         Assert.Equal(DecisionReasonCodes.Allowed, result.Reason);
-        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate], result.ConfiguredPermissions);
-        Assert.Equal([EmployeeList], result.EffectivePermissions);
+        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate, ProfileRead], result.ConfiguredPermissions);
+        Assert.Equal([ProfileRead], result.EffectivePermissions);
         Assert.Equal(
-            [(EmployeeRead, DecisionReasonCodes.NoScopeRow), (EmployeeUpdate, DecisionReasonCodes.NoScopeRow)],
+            [(EmployeeList, DecisionReasonCodes.NoScopeRow), (EmployeeRead, DecisionReasonCodes.NoScopeRow), (EmployeeUpdate, DecisionReasonCodes.NoScopeRow)],
             result.IneffectivePermissions.Select(entry => (entry.PermissionKey, entry.Reason)));
 
         Assert.Equal(DecisionReasonCodes.NoScopeRow, engine.Person(Manager, OrgA, Hr, EmployeeUpdate, Finance1).Reason);
-        Assert.True(engine.Decide(Manager, OrgA, Hr, EmployeeList).Allowed);
+        Assert.True(engine.Decide(Manager, OrgA, Hr, ProfileRead).Allowed);
+        // The collection key is in the same position: configured, with nothing to reach.
+        Assert.Equal(DecisionReasonCodes.NoScopeRow, engine.ResolveScope(new ScopeResolutionInput { UserId = Manager, OrganizationId = OrgA, ProductId = Hr, PermissionKey = EmployeeList }).Reason);
     }
 
     [Fact]
@@ -207,7 +210,7 @@ public class EffectivePermissionsTests
         // The only row on the manager assignment is a Brand row; the Person keys have no reach.
         var result = HrScenario().Assign("asg-manager", "grp-a-managers", "role-a-manager", BrandRow(BrandA1)).Engine().GetEffectivePermissions(Of(Manager));
 
-        Assert.Equal([EmployeeList], result.EffectivePermissions);
+        Assert.Equal([ProfileRead], result.EffectivePermissions);
     }
 
     [Fact]
@@ -269,7 +272,7 @@ public class EffectivePermissionsTests
             .Engine().GetEffectivePermissions(Of(Manager));
 
         Assert.Equal(["asg-a", "asg-z"], result.Assignments.Select(assignment => assignment.AssignmentId));
-        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate], result.Assignments[0].PermissionKeys);
+        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate, ProfileRead], result.Assignments[0].PermissionKeys);
     }
 
     // ---- where configured and effective part ways, by cause ----------------------------------------------------------------
@@ -323,7 +326,7 @@ public class EffectivePermissionsTests
             .Engine();
 
         var inB = engine.GetEffectivePermissions(Of(Manager, OrgB));
-        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate], inB.ConfiguredPermissions);
+        Assert.Equal([EmployeeList, EmployeeRead, EmployeeUpdate, ProfileRead], inB.ConfiguredPermissions);
         Assert.DoesNotContain(inB.Assignments, assignment => assignment.AssignmentId == "asg-manager");
 
         var otherProduct = engine.GetEffectivePermissions(Of(Manager, OrgA, "nope"));

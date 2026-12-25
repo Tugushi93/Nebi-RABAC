@@ -60,7 +60,7 @@ namespace Nebi.AccessManagement.CRM.Presentation.Controllers;
 /// </para>
 /// </remarks>
 [ApiController]
-[Authorize]
+[Authorize(Policy = "AccessManagementSession")]
 [Route("api/access-management/crm")]
 [Tags("Access Management / CRM")]
 public sealed class CRMController : ControllerBase
@@ -74,7 +74,7 @@ public sealed class CRMController : ControllerBase
     /// all, and the product is not input either.
     /// </remarks>
     private CrmRequestContext Context(string organizationId)
-        => new(this.ActorId(), organizationId, this.CorrelationId());
+        => new(this.ActorId(), organizationId, this.CorrelationId(), this.AssertedOrganizationIds());
 
     #region Groups
 

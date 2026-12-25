@@ -144,7 +144,7 @@ public class ScopedRbacTests
     [Fact]
     public void A_non_scoped_permission_in_a_scoped_product_needs_no_target()
     {
-        var result = _engine.Decide(Ask("user-nino", "org-a", "hr", "hr.employee.list"));
+        var result = _engine.Decide(Ask("user-nino", "org-a", "hr", "hr.profile.read"));
 
         Assert.True(result.Allowed);
     }

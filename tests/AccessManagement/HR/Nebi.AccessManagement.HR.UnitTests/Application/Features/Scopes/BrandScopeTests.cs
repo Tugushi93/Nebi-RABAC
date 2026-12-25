@@ -7,20 +7,32 @@ using Nebi.Authorization.Common.Errors;
 namespace Nebi.AccessManagement.HR.UnitTests.Application.Features.Scopes;
 
 /// <summary>
-/// Brand reach: explicit brands versus all brands of the organization.
+/// The Brand dimension as HR uses it: hr.brand-report.read over the brands the platform has
+/// given HR in the organization.
 /// </summary>
 /// <remarks>
-/// <para>
-/// What exists today: a Brand scope row names one brand, an AllBrandsOfOrganization row names
-/// every brand the organization has at decision time, and brands are reference data that arrive
-/// in the configuration. There is no brand onboarding API, no brand status and no product-brand
-/// relationship in the model, so those parts of the business list cannot be exercised and are
-/// reported as unsupported rather than invented here.
-/// </para>
+/// A brand exists platform-wide and is made available to a product per organization. HR can
+/// name a brand in a reach only while it is available to HR there, and a brand that stops being
+/// available is unreachable at once through every row, the AllBrandsOfOrganization wildcard
+/// included.
 /// </remarks>
 public class BrandScopeTests
 {
     private const string Reporting = "assignment-a-hr-brand-reporting";
+
+    private static Nebi.AccessManagement.Core.PublicContracts.AccessConfigurationTables WithBrand(
+        Nebi.AccessManagement.Core.PublicContracts.AccessConfigurationTables tables,
+        string brandId,
+        string organizationId,
+        bool availableToHr,
+        EntityStatus status = EntityStatus.Active)
+        => tables with
+        {
+            Brands = [.. tables.Brands, new Brand(brandId, organizationId, brandId, status)],
+            OrganizationProductBrands = availableToHr
+                ? [.. tables.OrganizationProductBrands, new OrganizationProductBrand(organizationId, "hr", brandId, EntityStatus.Active)]
+                : tables.OrganizationProductBrands
+        };
 
     [Fact]
     public void An_explicit_brand_row_reaches_that_brand_and_no_other()
@@ -35,10 +47,7 @@ public class BrandScopeTests
     [Fact]
     public void Two_explicit_rows_reach_two_brands_and_still_not_a_third()
     {
-        using var host = new HrTestHost(TestSeed.With(tables => tables with
-        {
-            Brands = [.. tables.Brands, new Brand("brand-a-3", "org-a", "Upgaming Retail")]
-        }));
+        using var host = new HrTestHost(TestSeed.With(tables => WithBrand(tables, "brand-a-3", "org-a", availableToHr: true)));
 
         Assert.True(host.Handler<ConfigureAssignmentScopeHandler>().Handle(
             HrTestHost.Context(), Reporting,
@@ -52,28 +61,69 @@ public class BrandScopeTests
     [Fact]
     public void A_new_brand_does_not_expand_an_explicit_brand_assignment()
     {
-        // The reach says brand-a-1. A brand that did not exist when it was configured is not in it.
-        using var host = new HrTestHost(TestSeed.With(tables => tables with
-        {
-            Brands = [.. tables.Brands, new Brand("brand-a-new", "org-a", "Upgaming New")]
-        }));
+        // The reach says brand-a-1. A brand that did not exist when it was configured — even one
+        // the platform gave to HR at once — is not in it.
+        using var host = new HrTestHost(TestSeed.With(tables => WithBrand(tables, "brand-a-new", "org-a", availableToHr: true)));
 
         Assert.True(host.Decide("user-nino", "hr.brand-report.read", target: "brand-a-1", targetType: "Brand").Allowed);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, host.Decide("user-nino", "hr.brand-report.read", target: "brand-a-new", targetType: "Brand").Reason);
     }
 
     [Fact]
-    public void AllBrandsOfOrganization_reaches_every_brand_the_organization_has_including_new_ones()
+    public void AllBrandsOfOrganization_reaches_every_brand_HR_has_in_the_organization_including_new_ones()
     {
         // Mariam's org-b reporting assignment is seeded with AllBrandsOfOrganization. That is
         // deliberately the opposite policy from an explicit row, and the two are kept apart.
-        using var host = new HrTestHost(TestSeed.With(tables => tables with
-        {
-            Brands = [.. tables.Brands, new Brand("brand-b-new", "org-b", "Upgaming EU 2")]
-        }));
+        using var host = new HrTestHost(TestSeed.With(tables => WithBrand(tables, "brand-b-new", "org-b", availableToHr: true)));
 
         Assert.True(host.Decide("user-mariam", "hr.brand-report.read", organizationId: "org-b", target: "brand-b-1", targetType: "Brand").Allowed);
         Assert.True(host.Decide("user-mariam", "hr.brand-report.read", organizationId: "org-b", target: "brand-b-new", targetType: "Brand").Allowed);
+    }
+
+    [Fact]
+    public void A_brand_the_platform_did_not_give_HR_is_unavailable_even_through_AllBrandsOfOrganization()
+    {
+        // The brand exists in org-b and is active; nobody gave it to HR there. The wildcard is over
+        // the brands HR has, not over the brands the organization has.
+        using var host = new HrTestHost(TestSeed.With(tables => WithBrand(tables, "brand-b-other", "org-b", availableToHr: false)));
+
+        var result = host.Decide("user-mariam", "hr.brand-report.read", organizationId: "org-b", target: "brand-b-other", targetType: "Brand");
+
+        Assert.False(result.Allowed);
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, result.Reason);
+    }
+
+    [Fact]
+    public void A_disabled_brand_is_unavailable_through_an_explicit_row()
+    {
+        using var host = new HrTestHost(TestSeed.With(tables => tables with
+        {
+            Brands = [.. tables.Brands.Select(brand => brand.BrandId == "brand-a-1" ? brand with { Status = EntityStatus.Disabled } : brand)]
+        }));
+
+        var result = host.Decide("user-nino", "hr.brand-report.read", target: "brand-a-1", targetType: "Brand");
+
+        Assert.False(result.Allowed);
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, result.Reason);
+    }
+
+    [Fact]
+    public void A_brand_switched_off_for_HR_is_unavailable_in_HR_only()
+    {
+        using var host = new HrTestHost(TestSeed.With(tables => tables with
+        {
+            OrganizationProductBrands = [.. tables.OrganizationProductBrands.Select(link =>
+                link.ProductId == "hr" && link.BrandId == "brand-a-1" ? link with { Status = EntityStatus.Disabled } : link)]
+        }));
+
+        Assert.Equal(DecisionReasonCodes.TargetUnavailable, host.Decide("user-nino", "hr.brand-report.read", target: "brand-a-1", targetType: "Brand").Reason);
+
+        // Configuring a reach on it is refused too: a row that grants nothing today must not be stored.
+        var configured = host.Handler<ConfigureAssignmentScopeHandler>().Handle(
+            HrTestHost.Context(), Reporting, new ConfigureAssignmentScopeCommand([new ScopeRowRequest("Brand", "brand-a-1")]));
+
+        Assert.False(configured.Succeeded);
+        Assert.Contains("not available", configured.Message);
     }
 
     [Fact]

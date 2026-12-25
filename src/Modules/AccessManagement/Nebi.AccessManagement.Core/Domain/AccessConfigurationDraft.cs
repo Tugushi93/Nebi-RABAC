@@ -44,6 +44,7 @@ public sealed class AccessConfigurationDraft
         DirectoryGroupMembers = [.. tables.DirectoryGroupMembers];
         Employees = [.. tables.Employees];
         Brands = [.. tables.Brands];
+        OrganizationProductBrands = [.. tables.OrganizationProductBrands];
         AuditRecords = [.. tables.AuditRecords];
     }
 
@@ -89,6 +90,8 @@ public sealed class AccessConfigurationDraft
 
     public List<Brand> Brands { get; }
 
+    public List<OrganizationProductBrand> OrganizationProductBrands { get; }
+
     public List<AuditRecord> AuditRecords { get; }
 
     public AccessConfigurationTables ToTables(long revision) => new()
@@ -114,6 +117,7 @@ public sealed class AccessConfigurationDraft
         DirectoryGroupMembers = DirectoryGroupMembers,
         Employees = Employees,
         Brands = Brands,
+        OrganizationProductBrands = OrganizationProductBrands,
         AuditRecords = AuditRecords
     };
 }

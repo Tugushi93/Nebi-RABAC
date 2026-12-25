@@ -28,11 +28,11 @@ public class GroupMemberTests
         using var host = new HrTestHost();
 
         // Bidzina is an active member of org-a who is in no HR group.
-        Assert.False(host.Decide("user-bidzina", "hr.employee.list").Allowed);
+        Assert.False(host.Holds("user-bidzina", "hr.employee.list").Allowed);
 
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(HrTestHost.Context(), "grp-a-hr-managers", "user-bidzina").Succeeded);
 
-        var granted = host.Decide("user-bidzina", "hr.employee.list");
+        var granted = host.Holds("user-bidzina", "hr.employee.list");
         Assert.True(granted.Allowed);
         Assert.Equal(["assignment-a-hr-manager"], granted.Via);
     }
@@ -42,11 +42,11 @@ public class GroupMemberTests
     {
         using var host = new HrTestHost();
 
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
 
         Assert.True(host.Handler<RemoveGroupMemberHandler>().Handle(HrTestHost.Context(), "grp-a-hr-managers", "user-nino").Succeeded);
 
-        var revoked = host.Decide("user-nino", "hr.employee.list");
+        var revoked = host.Holds("user-nino", "hr.employee.list");
         Assert.False(revoked.Allowed);
         Assert.Equal(DecisionReasonCodes.NoGrant, revoked.Reason);
         Assert.DoesNotContain("user-nino", host.Reader.GetCurrent().GetGroupMembers("grp-a-hr-managers"));
@@ -182,7 +182,7 @@ public class GroupMemberTests
             .Handle(context, "grp-second", new Nebi.AccessManagement.HR.Core.Application.Features.Assignments.CreateAssignment.CreateAssignmentCommand("role-second", "assignment-second")).Succeeded);
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(context, "grp-second", "user-nino").Succeeded);
 
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
         Assert.True(host.Decide("user-nino", "hr.profile.read").Allowed);
 
         // Leaving one group takes away only what that group held.

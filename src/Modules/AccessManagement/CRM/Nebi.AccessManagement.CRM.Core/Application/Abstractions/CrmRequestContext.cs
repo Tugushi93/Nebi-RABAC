@@ -18,7 +18,16 @@ namespace Nebi.AccessManagement.CRM.Core.Application.Abstractions;
 /// principal, and the controller is the only thing that puts it here.
 /// </para>
 /// </remarks>
-public sealed record CrmRequestContext(string ActorId, string OrganizationId, string? CorrelationId)
+/// <param name="AssertedOrganizationIds">
+/// The organizations the caller's session asserts (the <c>org</c> claims). The request may act
+/// only in one of them; <c>null</c> when the caller is not an HTTP session, such as a test
+/// composing the use cases directly.
+/// </param>
+public sealed record CrmRequestContext(
+    string ActorId,
+    string OrganizationId,
+    string? CorrelationId,
+    IReadOnlyList<string>? AssertedOrganizationIds = null)
 {
     /// <summary>Always <see cref="CrmProduct.Id"/>.</summary>
     public string ProductId => CrmProduct.Id;

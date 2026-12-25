@@ -2,11 +2,13 @@ using System.Net;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Nebi.Api.Authentication;
 
 namespace Nebi.Api.Development;
 
 /// <summary>
-/// The two endpoints of the Development Identity module: who exists, and a token for one of them.
+/// The two endpoints of the Development Identity module: who exists, and a token for one of them
+/// in one selected business context.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -42,15 +44,18 @@ internal static class DevelopmentIdentityEndpoints
                 return Results.Ok(provider.ListUsers());
             })
             .WithName("ListDevelopmentUsers")
-            .WithSummary("Lists the identities a development token can be issued for.")
+            .WithSummary("Lists the identities a development token can be issued for, and the contexts each may select.")
             .WithDescription(
-                "The users held in the access configuration, each with the organization memberships " +
-                "recorded for them. This is the same configuration the authorization engine evaluates, " +
-                "read through its public contract, so there is no second list to fall out of step with " +
-                "it.\n\n" +
-                "`assertedByToken` marks the memberships a token would carry. A disabled membership is " +
-                "not one of them. Use an asserted organization as the `X-Nebi-Active-Organization` " +
-                "header on the proxy routes.\n\n" +
+                "The users held in the access configuration, each with their organization memberships " +
+                "and, per membership, the `productId` values a token may name there: " +
+                $"`{AccessManagementSession.ProductId}` for the administrative application and every " +
+                "active business product the organization has enabled. This is the same configuration the " +
+                "authorization engine evaluates, read through its public contract, so there is no second " +
+                "list to fall out of step with it.\n\n" +
+                "`eligibleForToken` is false for a disabled account, a disabled membership or a disabled " +
+                "organization. The development Platform Administrator holds no membership and is marked " +
+                "`platformAdministrator`; it may request an `access-management` token with no " +
+                "organization at all.\n\n" +
                 "Development only, and only when `DevelopmentIdentity:Enabled` is set. Loopback only.")
             .Produces<IReadOnlyList<DevelopmentUserResponse>>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -66,7 +71,7 @@ internal static class DevelopmentIdentityEndpoints
                     return NotLocal(context);
                 }
 
-                var result = provider.Issue(request?.UserId);
+                var result = provider.Issue(request);
 
                 if (result.Token is { } token)
                 {
@@ -80,17 +85,33 @@ internal static class DevelopmentIdentityEndpoints
                     result.SigningKeyMissing
                         ? StatusCodes.Status503ServiceUnavailable
                         : StatusCodes.Status400BadRequest,
-                    result.SigningKeyMissing ? "development_signing_key_missing" : "unknown_development_user");
+                    result.ReasonCode!);
             })
             .WithName("CreateDevelopmentToken")
-            .WithSummary("Issues a signed development JWT for a seeded user.")
+            .WithSummary("Issues a signed development JWT for a seeded user in one selected organization and product.")
             .WithDescription(
-                "Start here. Paste the returned `accessToken` into the Authorize button at the top of " +
-                "this page, then call any other endpoint.\n\n" +
-                "The request carries a user identifier and nothing else. Claims, roles, permissions and " +
-                "organization memberships are read from the access configuration, never accepted from " +
-                "the caller, so a token cannot assert more than the configuration already says about " +
-                "that user. Call `GET /dev/users` to see what that is.\n\n" +
+                "Start here. Choose a user, the organization they act in and the application they are " +
+                "entering, then paste the returned `accessToken` into the Authorize button at the top of " +
+                "this page.\n\n" +
+                "The token carries `sub`, `org` and `productId` — who, where, and which application — " +
+                "plus the standard `iss`, `aud`, `iat`, `nbf`, `exp` and `jti`. It carries no roles, " +
+                "permissions, groups, assignments or scope: authorization reads those from the current " +
+                "configuration on every request, so a change made by an administrator is in force on the " +
+                "next call without a new token.\n\n" +
+                "Examples, all from the seed:\n\n" +
+                "- Organization Administrator of org-a: `{ \"userId\": \"user-keti\", \"organizationId\": \"org-a\", " +
+                $"\"productId\": \"{AccessManagementSession.ProductId}\" }}` — manages HR, Tikito, Chat and CRM of " +
+                "org-a in one session.\n" +
+                "- Platform Administrator: `{ \"userId\": \"user-platform\", " +
+                $"\"productId\": \"{AccessManagementSession.ProductId}\" }}` — no organization.\n" +
+                "- HR user: `{ \"userId\": \"user-nino\", \"organizationId\": \"org-a\", \"productId\": \"hr\" }`.\n" +
+                "- Tikito user: `{ \"userId\": \"user-giorgi\", \"organizationId\": \"org-a\", \"productId\": \"tikito\" }`.\n" +
+                "- Chat user: `{ \"userId\": \"user-levan\", \"organizationId\": \"org-a\", \"productId\": \"chat\" }`.\n\n" +
+                "The selection is validated against the access configuration: the user must exist and be " +
+                "active, the organization must exist with an active membership (or the user holds platform " +
+                "authority), and a business product must exist, be active and be enabled for the " +
+                "organization. An active member who holds no permission is still issued a token; " +
+                "authentication and authorization are separate.\n\n" +
                 "This is not an authentication bypass: the result is an ordinary signed JWT whose " +
                 "issuer, audience, lifetime and signature are validated exactly as strictly as a token " +
                 "from the identity provider. Only the signing key differs, and the application refuses " +

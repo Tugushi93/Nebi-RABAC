@@ -74,7 +74,7 @@ Feature: Product isolation
     When a gateway asks whether "user-nino" may "crm.customer.list" in "crm" of "org-a"
     Then access is denied
     And the reason is "product_not_enabled_for_organization"
-    When a gateway asks whether "user-nino" may "hr.employee.list" in "hr" of "org-a"
+    When a gateway asks whether "user-nino" may "hr.profile.read" in "hr" of "org-a"
     Then access is allowed
     When a gateway asks whether "user-levan" may "chat.message.send" in "chat" of "org-a"
     Then access is allowed
@@ -139,7 +139,8 @@ Feature: Product isolation
     And every catalog entry belongs to product "hr"
     And the permission catalog contains "hr.employee.update" with dimension "Person"
     And the permission catalog contains "hr.brand-report.read" with dimension "Brand"
-    And the permission catalog contains "hr.employee.list" with dimension "None"
+    And the permission catalog contains "hr.employee.list" with dimension "Person"
+    And the permission catalog contains "hr.profile.read" with dimension "None"
     And the permission catalog does not contain "crm.customer.read"
     When the permission catalog of "crm" in "org-a" is listed
     Then every catalog entry belongs to product "crm"

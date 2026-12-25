@@ -244,8 +244,8 @@ public class PersonAndSelfScopeTests
     [Fact]
     public void Self_does_not_need_a_target_for_an_unscoped_permission_of_the_same_role()
     {
-        var engine = SelfScopedRead().RolePermission("role-a-reader", EmployeeList).Engine();
+        var engine = SelfScopedRead().RolePermission("role-a-reader", ProfileRead).Engine();
 
-        Assert.True(engine.Decide(Self, OrgA, Hr, EmployeeList).Allowed);
+        Assert.True(engine.Decide(Self, OrgA, Hr, ProfileRead).Allowed);
     }
 }

@@ -68,7 +68,7 @@ Feature: The organization administrator lifecycle
     Examples:
       | product | permission          |
       | crm     | crm.customer.read   |
-      | hr      | hr.employee.list    |
+      | hr      | hr.profile.read     |
       | chat    | chat.message.read   |
 
   Scenario: An organization administrator configures an assignment scope in HR
@@ -193,18 +193,24 @@ Feature: The organization administrator lifecycle
     When "user-dato" is appointed administrator of organization "org-b"
     Then the request succeeds
 
-    Given "user-dato" is signed in
+    # A session is opened in one organization. Writing in the other takes a session opened there.
+    Given "user-dato" is signed in to "org-a"
     When a group "A side" is created in "crm" of "org-a" as "$aGroup"
     Then the request succeeds
+    When a group "B side" is created in "crm" of "org-b"
+    Then the request is refused with HTTP 403
+    And the message mentions "organization org-b"
+    Given "user-dato" is signed in to "org-b"
     When a group "B side" is created in "crm" of "org-b" as "$bGroup"
     Then the request succeeds
     # Each landed in its own organization and nowhere else.
-    When the groups of "crm" in "org-a" are listed
-    Then the listed groups include "$aGroup"
-    And the listed groups do not include "$bGroup"
     When the groups of "crm" in "org-b" are listed
     Then the listed groups include "$bGroup"
     And the listed groups do not include "$aGroup"
+    Given "user-dato" is signed in to "org-a"
+    When the groups of "crm" in "org-a" are listed
+    Then the listed groups include "$aGroup"
+    And the listed groups do not include "$bGroup"
 
   Scenario: Disabling one membership of a two-organization administrator leaves the other authority
     Given the Platform Administrator is signed in
@@ -212,14 +218,18 @@ Feature: The organization administrator lifecycle
     And "user-dato" is appointed administrator of organization "org-b"
     Then the request succeeds
 
+    # Both sessions are opened before anything changes, and neither is reissued afterwards.
+    Given "user-dato" is signed in to "org-a"
+    And "user-dato" is signed in to "org-b"
     When the membership of "user-dato" in "org-a" is disabled
     Then the membership of "user-dato" in "org-b" is "Active"
     And the account of "user-dato" is "Active"
 
-    Given "user-dato" is signed in
+    Given "user-dato" is signed in to "org-a"
     When a group "Blocked" is created in "crm" of "org-a"
     Then the request is refused with HTTP 403
     # The other organization is a different membership and a different assignment.
+    Given "user-dato" is signed in to "org-b"
     When a group "Allowed" is created in "crm" of "org-b" as "$group"
     Then the request succeeds
     When a custom role "B Role" is created in "crm" of "org-b" as "$role"
@@ -237,13 +247,15 @@ Feature: The organization administrator lifecycle
     Given the Platform Administrator is signed in
     When "user-dato" is appointed administrator of organization "org-a"
     Then the request succeeds
+    # The session is opened while the membership is active, and kept throughout.
+    Given "user-dato" is signed in to "org-a"
     When the membership of "user-dato" in "org-a" is disabled
-    Given "user-dato" is signed in
+    Given "user-dato" is signed in to "org-a"
     When a group "Blocked" is created in "crm" of "org-a"
     Then the request is refused with HTTP 403
 
     When the membership of "user-dato" in "org-a" is reactivated
-    Given "user-dato" is signed in
+    Given "user-dato" is signed in to "org-a"
     When a group "Allowed" is created in "crm" of "org-a" as "$group"
     Then the request succeeds
     When a custom role "A Role" is created in "crm" of "org-a" as "$role"

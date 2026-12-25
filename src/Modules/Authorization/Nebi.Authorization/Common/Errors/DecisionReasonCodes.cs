@@ -78,4 +78,16 @@ public static class DecisionReasonCodes
 
     /// <summary>The permission exists, but belongs to a different product than the one asked about.</summary>
     public const string PermissionProductMismatch = "permission_product_mismatch";
+
+    /// <summary>
+    /// The target exists and belongs to the organization, but is not currently available in this
+    /// product: a brand that is disabled, or one the product was never given in this organization.
+    /// </summary>
+    /// <remarks>
+    /// Distinct from <see cref="TargetMissing"/> (nothing by that identifier) and from
+    /// <see cref="TargetOutsideScope"/> (reachable in principle, not by this caller's rows): the
+    /// remedy is a platform operation on the brand, not a scope change. Applies to the Brand
+    /// dimension; an employee record carries no status.
+    /// </remarks>
+    public const string TargetUnavailable = "target_unavailable";
 }

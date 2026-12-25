@@ -57,6 +57,8 @@ public class OpenApiSecurityTests : IAsyncLifetime
     [InlineData("/api/access-management/crm/groups", "post")]
     [InlineData("/api/access-management/chat/groups/{groupId}/members/{userId}", "put")]
     [InlineData("/api/access-management/hr/scopes/{assignmentId}", "put")]
+    [InlineData("/api/access-management/tikito/scopes/{assignmentId}", "put")]
+    [InlineData("/api/platform/organizations/{organizationId}/brands", "post")]
     [InlineData("/api/access-management/organizations", "get")]
     [InlineData("/api/platform/organizations", "get")]
     public void Every_protected_operation_names_the_bearer_scheme(string path, string method)
@@ -81,6 +83,7 @@ public class OpenApiSecurityTests : IAsyncLifetime
 
     [Theory]
     [InlineData("/authz/decide", "post")]
+    [InlineData("/authz/resolve-scope", "post")]
     [InlineData("/dev/users", "get")]
     [InlineData("/dev/token", "post")]
     public void An_anonymous_operation_requires_nothing_and_says_so(string path, string method)
@@ -110,7 +113,7 @@ public class OpenApiSecurityTests : IAsyncLifetime
     // ---- helpers ----------------------------------------------------------------------------
 
     private static bool IsKnownAnonymous(string path)
-        => path is "/authz/decide" or "/dev/users" or "/dev/token" or "/health/live" or "/health/ready";
+        => path is "/authz/decide" or "/authz/resolve-scope" or "/dev/users" or "/dev/token" or "/health/live" or "/health/ready";
 
     /// <summary>The scheme names an operation requires, in document order.</summary>
     private static string[] SchemeNames(JsonElement operation)

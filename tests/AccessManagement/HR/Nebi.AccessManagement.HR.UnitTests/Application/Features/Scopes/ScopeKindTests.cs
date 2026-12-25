@@ -89,12 +89,17 @@ public class ScopeKindTests
     }
 
     [Fact]
-    public void An_unscoped_key_never_consults_the_reach()
+    public void An_unscoped_key_never_consults_the_reach_and_a_collection_key_always_does()
     {
+        // Nino and Tamar hold the same HR Manager role; only Nino's assignment has a reach.
+        // hr.profile.read declares no dimension and works for both. hr.employee.list is a
+        // collection permission over the Person dimension: Nino lists Finance, Tamar lists nobody.
         using var host = new HrTestHost();
 
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
-        Assert.True(host.Decide("user-tamar", "hr.employee.list").Allowed);
+        Assert.True(host.Decide("user-nino", "hr.profile.read").Allowed);
+        Assert.True(host.Decide("user-tamar", "hr.profile.read").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
+        Assert.Equal(DecisionReasonCodes.NoScopeRow, host.Holds("user-tamar", "hr.employee.list").Reason);
     }
 
     [Fact]
@@ -114,11 +119,11 @@ public class ScopeKindTests
     [Fact]
     public void An_allowed_collection_decision_does_not_mean_every_resource_is_in_reach()
     {
-        // hr.employee.list is unscoped: allowed, with no target. That says nothing about which
-        // employees a per-employee key reaches, which is what the next two decisions show.
+        // The collection question answers with Nino's reach, Finance. Whether one employee is in
+        // that reach is still the per-employee decision, which the next two decisions show.
         using var host = new HrTestHost();
 
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
         Assert.True(host.Decide("user-nino", "hr.employee.read", target: "emp-a-finance-1").Allowed);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, host.Decide("user-nino", "hr.employee.read", target: "emp-a-it-1").Reason);
     }

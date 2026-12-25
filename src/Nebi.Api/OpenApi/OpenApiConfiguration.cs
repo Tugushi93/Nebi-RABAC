@@ -33,7 +33,7 @@ public static class OpenApiConfiguration
 
         services.AddOpenApi(DocumentName, options =>
         {
-            // HR, CRM and Chat each own a CreateGroupCommand and a GroupResponse. They are
+            // HR, CRM, Chat and Tikito each own a CreateGroupCommand and a GroupResponse. They are
             // genuinely different types in different assemblies, and the default reference id is
             // the short type name, so three distinct schemas would collide on one name and two of
             // them would silently be dropped. Qualifying by the owning module keeps them apart
@@ -50,12 +50,15 @@ public static class OpenApiConfiguration
                         "One application, two modules.\n\n" +
                         "**Access Management** is the control plane: groups, roles, permission " +
                         "assignments, group membership and scope configuration, per product and " +
-                        "organization. Every call needs a bearer token and an `access.*` permission in " +
-                        "the organization it targets; being authenticated grants nothing on its own.\n\n" +
+                        "organization. Every call needs a bearer token issued for the `access-management` " +
+                        "application context (see POST /dev/token) and an `access.*` permission in the " +
+                        "organization it targets; being authenticated grants nothing on its own. One " +
+                        "session administers every enabled product of its organization: HR, Tikito, Chat " +
+                        "and CRM.\n\n" +
                         "**Authorization** is the data plane: it evaluates that configuration and answers " +
-                        "`POST /authz/decide`. Each Nebi product runs its own gateway, calls that " +
-                        "endpoint and enforces the answer itself. This application forwards no product " +
-                        "traffic."
+                        "`POST /authz/decide` for one target and `POST /authz/resolve-scope` for a " +
+                        "collection. Each Nebi product runs its own gateway, calls those endpoints and " +
+                        "enforces the answer itself. This application forwards no product traffic."
                 };
 
                 document.Components ??= new OpenApiComponents();
@@ -90,7 +93,8 @@ public static class OpenApiConfiguration
                 // user identity. Documenting it as a header keeps the restriction visible in the
                 // UI instead of implied by prose, and it lives here rather than on the endpoint
                 // so the Authorization module needs no OpenAPI dependency.
-                if (string.Equals(context.Description.RelativePath, "authz/decide", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(context.Description.RelativePath, "authz/decide", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(context.Description.RelativePath, "authz/resolve-scope", StringComparison.OrdinalIgnoreCase))
                 {
                     operation.Parameters ??= [];
                     operation.Parameters.Add(new OpenApiParameter
@@ -203,6 +207,7 @@ public static class OpenApiConfiguration
         _ when ns.StartsWith("Nebi.AccessManagement.HR", StringComparison.Ordinal) => "Hr",
         _ when ns.StartsWith("Nebi.AccessManagement.CRM", StringComparison.Ordinal) => "Crm",
         _ when ns.StartsWith("Nebi.AccessManagement.Chat", StringComparison.Ordinal) => "Chat",
+        _ when ns.StartsWith("Nebi.AccessManagement.Tikito", StringComparison.Ordinal) => "Tikito",
         _ => null
     };
 

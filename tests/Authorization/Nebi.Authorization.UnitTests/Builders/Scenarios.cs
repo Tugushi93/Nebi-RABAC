@@ -53,7 +53,8 @@ internal static class Scenarios
     public const string Hr = "hr";
     public const string EmployeeUpdate = "hr.employee.update";   // Person
     public const string EmployeeRead = "hr.employee.read";       // Person
-    public const string EmployeeList = "hr.employee.list";       // None
+    public const string EmployeeList = "hr.employee.list";       // Person: a collection, narrowed by resolve-scope
+    public const string ProfileRead = "hr.profile.read";         // None: the one genuinely unscoped HR key
     public const string BrandReportRead = "hr.brand-report.read"; // Brand
     public const string Manager = "manager";   // org-a, holds whatever the test assigns
     public const string Self = "self";         // org-a, linked to emp-a-self
@@ -87,7 +88,8 @@ internal static class Scenarios
         .Product(Hr, mode: AmEntities.AuthorizationMode.ScopedRbac).Enable(OrgA, Hr).Enable(OrgB, Hr)
         .Permission(EmployeeUpdate, Hr, AmEntities.ScopeDimension.Person)
         .Permission(EmployeeRead, Hr, AmEntities.ScopeDimension.Person)
-        .Permission(EmployeeList, Hr)
+        .Permission(EmployeeList, Hr, AmEntities.ScopeDimension.Person)
+        .Permission(ProfileRead, Hr)
         .Permission(BrandReportRead, Hr, AmEntities.ScopeDimension.Brand)
         .Department("dept-a-finance", OrgA)
         .Department("dept-a-engineering", OrgA)
@@ -104,14 +106,14 @@ internal static class Scenarios
         .DirectoryGroup(DgSales, OrgA, AmEntities.DirectoryGroupKind.OrganizationalUnit, Sales1)
         .DirectoryGroup(DgEmpty, OrgA, AmEntities.DirectoryGroupKind.Group)
         .DirectoryGroup(DgFinanceB, OrgB, AmEntities.DirectoryGroupKind.OrganizationalUnit, FinanceB)
-        .Brand(BrandA1, OrgA)
-        .Brand(BrandA2, OrgA)
-        .Brand(BrandB1, OrgB)
+        .Brand(BrandA1, OrgA, Hr)
+        .Brand(BrandA2, OrgA, Hr)
+        .Brand(BrandB1, OrgB, Hr)
         .Role("role-a-updater", OrgA, Hr, EmployeeUpdate)
         .Role("role-a-reader", OrgA, Hr, EmployeeRead)
-        .Role("role-a-manager", OrgA, Hr, EmployeeUpdate, EmployeeRead, EmployeeList)
+        .Role("role-a-manager", OrgA, Hr, EmployeeUpdate, EmployeeRead, EmployeeList, ProfileRead)
         .Role("role-a-brand", OrgA, Hr, BrandReportRead)
-        .Role("role-b-manager", OrgB, Hr, EmployeeUpdate, EmployeeRead, EmployeeList)
+        .Role("role-b-manager", OrgB, Hr, EmployeeUpdate, EmployeeRead, EmployeeList, ProfileRead)
         .Group("grp-a-managers", OrgA, Hr, Manager)
         .Group("grp-a-self", OrgA, Hr, Self)
         .Group("grp-b-managers", OrgB, Hr, Outsider);
@@ -165,7 +167,7 @@ internal static class Scenarios
             .User(HrAdmin).Member(HrAdmin, OrgH)
             .Product(Hr, mode: AmEntities.AuthorizationMode.ScopedRbac).Enable(OrgH, Hr)
             .Permission(EmployeeUpdate, Hr, AmEntities.ScopeDimension.Person)
-            .Permission(EmployeeList, Hr)
+            .Permission(EmployeeList, Hr, AmEntities.ScopeDimension.Person)
             .Role(UpdaterRole, OrgH, Hr, EmployeeUpdate, EmployeeList)
             .Group(HierarchyGroup, OrgH, Hr, HrAdmin);
 
@@ -232,10 +234,10 @@ internal static class Scenarios
         .Permission(TikitoRead, Tikito, AmEntities.ScopeDimension.Brand)
         .Permission(TikitoUpdate, Tikito, AmEntities.ScopeDimension.Brand)
         .Permission(UnboxRead, Unbox, AmEntities.ScopeDimension.Brand)
-        .Brand(Brand1, OrgA)
-        .Brand(Brand2, OrgA)
-        .Brand(Brand3, OrgA)
-        .Brand(BrandB1, OrgB)
+        .Brand(Brand1, OrgA, EgoFi, Tikito, Unbox)
+        .Brand(Brand2, OrgA, EgoFi, Tikito, Unbox)
+        .Brand(Brand3, OrgA, EgoFi, Tikito, Unbox)
+        .Brand(BrandB1, OrgB, Tikito)
         .Role("role-a-egofi-reader", OrgA, EgoFi, EgoFiRead)
         .Role("role-a-egofi-editor", OrgA, EgoFi, EgoFiRead, EgoFiUpdate)
         .Role("role-a-tikito-reader", OrgA, Tikito, TikitoRead)

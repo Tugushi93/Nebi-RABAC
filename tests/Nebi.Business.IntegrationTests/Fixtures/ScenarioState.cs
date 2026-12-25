@@ -1,53 +1,51 @@
+using System.Text.Json;
 using Nebi.AccessManagement.Core.PublicContracts;
 using Nebi.Business.IntegrationTests.Clients;
 
 namespace Nebi.Business.IntegrationTests.Fixtures;
 
 /// <summary>
-/// What one scenario is carrying: its application, its client, its tokens and its last answer.
+/// Everything one scenario accumulates: the application it runs against, who is acting, the
+/// sessions opened so far, and what the last call answered.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Reqnroll resolves one of these per scenario, so there is nothing shared between scenarios to
-/// reset and nothing to leak. Steps read and write it instead of reaching for statics, which is
-/// what keeps scenarios order-independent.
+/// A session is a development token for one user in one organization and one application
+/// context, exactly as the identity provider will issue it. The administrative steps open an
+/// <c>access-management</c> session in the organization the user acts in; a scenario that needs
+/// a session elsewhere, or a business product token, says so explicitly.
 /// </para>
 /// <para>
-/// Identifiers created during a scenario are remembered under a short label — "the role", "the
-/// group" — so Gherkin can say <c>the role</c> rather than repeating a generated identifier that
-/// the business has no name for.
+/// Sessions are cached per user, organization and context for the life of the scenario, which is
+/// what lets a scenario prove that a configuration change takes effect on the next request with
+/// no new token: the token is issued once and reused.
 /// </para>
 /// </remarks>
 public sealed class ScenarioState : IAsyncDisposable
 {
     private readonly Dictionary<string, string> _named = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _tokens = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string[]>? _eligibleOrganizations;
 
     public NebiApplication Application { get; private set; } = null!;
 
     public NebiClient Client { get; private set; } = null!;
 
-    /// <summary>The user whose token is sent with the next administrative call.</summary>
+    /// <summary>The key of the session the next call uses, or null when nobody is signed in.</summary>
+    public string? ActingSession { get; private set; }
+
     public string? ActingUserId { get; private set; }
 
-    /// <summary>The last administrative response, for the Then steps to assert against.</summary>
     public NebiResponse? LastResponse { get; set; }
 
-    /// <summary>The last authorization decision, for the Then steps to assert against.</summary>
     public AuthorizationDecision? LastDecision { get; set; }
 
-    /// <summary>A suffix unique to this scenario, so an identifier it mints cannot collide.</summary>
+    public ScopeResolution? LastScope { get; set; }
+
     public string Nonce { get; } = Guid.NewGuid().ToString("n")[..8];
 
     private int _sequence;
 
-    /// <summary>
-    /// A counter for identifiers a scenario mints more than one of.
-    /// </summary>
-    /// <remarks>
-    /// Two assignments of the same role to two groups need two identifiers, and deriving them
-    /// from the role alone would collide.
-    /// </remarks>
     public int NextSequence() => ++_sequence;
 
     private string[] _hostSettings = [];
@@ -59,37 +57,80 @@ public sealed class ScenarioState : IAsyncDisposable
         Client = new NebiClient(Application);
     }
 
-    /// <summary>Signs a user in and makes them the actor for subsequent administrative calls.</summary>
-    public async Task ActAsAsync(string userId)
+    /// <summary>
+    /// Opens (or reuses) an administrative session for the user in the given organization, or in
+    /// the one organization they eligibly belong to when none is given.
+    /// </summary>
+    public async Task ActAsAsync(string userId, string? organizationId = null, string productId = NebiClient.AdministrativeContext)
     {
-        if (!_tokens.ContainsKey(userId))
+        if (organizationId is null)
         {
-            _tokens[userId] = await Client.IssueTokenAsync(userId);
+            // A session opened earlier in this scenario is reused as it is, whatever the
+            // configuration says now: that is how a scenario proves that a change made after
+            // sign-in is refused on the next request without the token changing.
+            var existing = _tokens.Keys.FirstOrDefault(candidate =>
+                candidate.StartsWith(userId + "|", StringComparison.OrdinalIgnoreCase) &&
+                candidate.EndsWith("|" + productId, StringComparison.OrdinalIgnoreCase));
+
+            if (existing is not null)
+            {
+                ActingSession = existing;
+                ActingUserId = userId;
+                return;
+            }
+
+            organizationId = await DefaultOrganizationAsync(userId);
         }
 
+        var key = SessionKey(userId, organizationId, productId);
+
+        if (!_tokens.ContainsKey(key))
+        {
+            _tokens[key] = await Client.IssueTokenAsync(userId, organizationId, productId);
+        }
+
+        ActingSession = key;
         ActingUserId = userId;
     }
 
     /// <summary>
-    /// Carries the whole configuration across into a freshly started application, with one
-    /// change applied to it.
+    /// The organization a bare "signed in" means for this user: the only eligible membership, or
+    /// the first by identifier when there are several. Platform authority has none.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// This is how a scenario changes something the Access Management API deliberately does not
-    /// own. A user's account status belongs to the identity system: there is no endpoint for it,
-    /// and inventing one to make a test possible would be adding production surface for the
-    /// test's benefit. Instead the fixture reads the live configuration through the module's
-    /// public read contract, applies the change to the tables, and starts the application again
-    /// on them.
-    /// </para>
-    /// <para>
-    /// Everything the scenario built so far survives, because it is in those tables — groups,
-    /// roles, assignments, scope rows, memberships and the audit trail alike. Nothing is mocked:
-    /// the new application is the same real host with the same real engine, and the tokens
-    /// already issued stay valid because the signing key, issuer and audience are fixed.
-    /// </para>
-    /// </remarks>
+    private async Task<string?> DefaultOrganizationAsync(string userId)
+    {
+        _eligibleOrganizations ??= await LoadEligibleOrganizationsAsync();
+
+        if (!_eligibleOrganizations.TryGetValue(userId, out var organizations) || organizations.Length == 0)
+        {
+            // A user with no eligible membership: a platform administrator, or somebody whose
+            // memberships are all switched off. The token request decides which; a refusal
+            // surfaces as the failure it is.
+            return null;
+        }
+
+        return organizations[0];
+    }
+
+    private async Task<Dictionary<string, string[]>> LoadEligibleOrganizationsAsync()
+    {
+        var response = await Client.GetDevelopmentUsersAsync();
+
+        if (!response.IsSuccess)
+        {
+            throw new InvalidOperationException($"Could not list the development users. {response.Describe()}");
+        }
+
+        return response.Json.EnumerateArray().ToDictionary(
+            user => user.GetProperty("userId").GetString()!,
+            user => user.GetProperty("organizations").EnumerateArray()
+                .Where(membership => membership.GetProperty("eligibleForToken").GetBoolean())
+                .Select(membership => membership.GetProperty("organizationId").GetString()!)
+                .OrderBy(id => id, StringComparer.Ordinal)
+                .ToArray(),
+            StringComparer.OrdinalIgnoreCase);
+    }
+
     public async Task RestartWithAsync(Func<AccessConfigurationTables, AccessConfigurationTables> change)
     {
         var configuration = change(Application.CaptureConfiguration());
@@ -99,41 +140,49 @@ public sealed class ScenarioState : IAsyncDisposable
 
         Application = await NebiApplication.StartAsync(configuration, _hostSettings);
         Client = new NebiClient(Application);
+
+        // The configuration changed underneath; what was eligible may not be any more.
+        _eligibleOrganizations = null;
     }
 
-    /// <summary>Puts the scenario back to carrying no credential at all.</summary>
-    /// <remarks>
-    /// Needed because a feature may sign somebody in from its Background and then want to ask
-    /// what an anonymous caller sees. Dropping the actor is what makes the next call anonymous;
-    /// the issued tokens are kept so a later step can sign the same user back in cheaply.
-    /// </remarks>
-    public void SignOut() => ActingUserId = null;
+    public void SignOut()
+    {
+        ActingSession = null;
+        ActingUserId = null;
+    }
 
-    /// <summary>
-    /// Makes an arbitrary string the credential of the next administrative call.
-    /// </summary>
-    /// <remarks>
-    /// For the scenarios that present something which is not a token the application issued. The
-    /// JWT bearer handler is the real one, so a forged value fails signature validation exactly
-    /// as it would in production.
-    /// </remarks>
     public void PresentForgedToken(string token)
     {
         const string nobody = "(forged)";
 
         _tokens[nobody] = token;
+        ActingSession = nobody;
         ActingUserId = nobody;
     }
 
-    /// <summary>The bearer token of the current actor, or null when nobody has signed in.</summary>
-    public string? Token => ActingUserId is null ? null : _tokens[ActingUserId];
+    /// <summary>The bearer token of the acting session, or null when nobody is signed in.</summary>
+    public string? Token => ActingSession is null ? null : _tokens[ActingSession];
 
-    /// <summary>The token of a specific user, which must already have signed in.</summary>
-    public string TokenOf(string userId)
-        => _tokens.TryGetValue(userId, out var token)
+    public string TokenOf(string userId, string? organizationId = null, string productId = NebiClient.AdministrativeContext)
+    {
+        if (organizationId is null)
+        {
+            // The one session this user opened, whichever organization it was for.
+            var match = _tokens.Keys.FirstOrDefault(key => key.StartsWith(userId + "|", StringComparison.OrdinalIgnoreCase) && key.EndsWith("|" + productId, StringComparison.OrdinalIgnoreCase));
+
+            return match is not null
+                ? _tokens[match]
+                : throw new InvalidOperationException($"No session for '{userId}'. Add a Given step that signs them in first.");
+        }
+
+        return _tokens.TryGetValue(SessionKey(userId, organizationId, productId), out var token)
             ? token
             : throw new InvalidOperationException(
-                $"No token for '{userId}'. Add a Given step that signs them in first.");
+                $"No session for '{userId}' in '{organizationId}' for '{productId}'. Add a Given step that signs them in first.");
+    }
+
+    private static string SessionKey(string userId, string? organizationId, string productId)
+        => $"{userId}|{organizationId ?? string.Empty}|{productId}";
 
     public void Remember(string label, string value) => _named[label] = value;
 
@@ -145,20 +194,6 @@ public sealed class ScenarioState : IAsyncDisposable
 
     public bool Knows(string label) => _named.ContainsKey(label);
 
-    /// <summary>Resolves a Gherkin word to an identifier: a remembered label, or a literal.</summary>
-    /// <remarks>
-    /// <para>
-    /// Lets a scenario write <c>the role</c> for something it created a moment ago and
-    /// <c>role-a-crm-operator</c> for something the seed provides, without two sets of steps.
-    /// </para>
-    /// <para>
-    /// <b>An unresolved label is an error, not a literal.</b> Anything written as <c>$name</c> or
-    /// beginning with "the " is a reference to something a previous step created; if it is not
-    /// remembered, the step that should have created it did not run or did not succeed. Passing
-    /// the text through as an identifier would send the API a name nothing matches, and a
-    /// scenario expecting a refusal would then pass for entirely the wrong reason.
-    /// </para>
-    /// </remarks>
     public string Resolve(string nameOrLabel)
     {
         if (_named.TryGetValue(nameOrLabel, out var value))
@@ -176,7 +211,6 @@ public sealed class ScenarioState : IAsyncDisposable
         return nameOrLabel;
     }
 
-    /// <summary>Whether a Gherkin word is a reference to something a scenario created.</summary>
     private static bool IsLabel(string nameOrLabel)
         => nameOrLabel.StartsWith('$') ||
            nameOrLabel.StartsWith("the ", StringComparison.OrdinalIgnoreCase);

@@ -35,9 +35,14 @@ Feature: Organization, user and membership states
     Then the request answers HTTP 201
 
   Scenario: An Organization Administrator cannot administer their organization while it is disabled
-    Given the Platform Administrator is signed in
+    # The administrator's session is opened while the organization is active and kept: no new
+    # token is issued, and none could be, for a disabled organization.
+    Given the organization administrator of "org-a" is signed in
+    And the Platform Administrator is signed in
     When organization "org-a" is deactivated
     Then the request succeeds
+    When a development token is requested for "user-keti" in "org-a" for product "access-management"
+    Then the token is refused with reason "organization_disabled"
     Given the organization administrator of "org-a" is signed in
     When a group "Anything" is created in "crm" of "org-a"
     Then the request is refused with HTTP 409

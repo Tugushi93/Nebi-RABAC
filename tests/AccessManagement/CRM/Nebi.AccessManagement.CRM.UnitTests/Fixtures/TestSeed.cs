@@ -85,7 +85,7 @@ internal static class ForeignProducts
         Permissions =
         [
             new Permission("chat.message.read", "chat", ScopeDimension.None, EntityStatus.Active),
-            new Permission("hr.employee.list", "hr", ScopeDimension.None, EntityStatus.Active),
+            new Permission("hr.employee.list", "hr", ScopeDimension.Person, EntityStatus.Active),
             new Permission("hr.employee.read", "hr", ScopeDimension.Person, EntityStatus.Active),
         ],
         OrganizationProducts =

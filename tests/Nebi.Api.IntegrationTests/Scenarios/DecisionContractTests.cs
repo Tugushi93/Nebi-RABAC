@@ -88,11 +88,12 @@ public class DecisionContractTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_standard_RBAC_permission_needs_no_target_at_all()
+    public async Task A_permission_with_no_scope_dimension_needs_no_target_at_all()
     {
-        // hr.employee.list declares no scope dimension, so the request carries no target and the
-        // engine consults no scope row.
-        var answer = await _environment.DecideAsync("user-nino", "org-a", "hr", "hr.employee.list");
+        // hr.profile.read declares no scope dimension, so the request carries no target and the
+        // engine consults no scope row. (hr.employee.list is a collection permission over people
+        // and is resolved through /authz/resolve-scope instead.)
+        var answer = await _environment.DecideAsync("user-nino", "org-a", "hr", "hr.profile.read");
 
         Assert.True(answer.Allowed);
         Assert.Equal("allowed", answer.Reason);

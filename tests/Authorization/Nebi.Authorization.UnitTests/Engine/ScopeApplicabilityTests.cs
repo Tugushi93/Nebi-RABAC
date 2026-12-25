@@ -158,5 +158,11 @@ public class ScopeApplicabilityTests
         public bool IsProductEnabledForOrganization(string organizationId, string productId) => false;
 
         public bool IsProductSubscribed(string organizationId, string productId) => false;
+
+        public bool IsBrandAvailable(string organizationId, string productId, string brandId) => Brands.Contains(brandId);
+
+        public IReadOnlyList<string> GetAvailableBrandIds(string organizationId, string productId) => [.. Brands.Order(StringComparer.Ordinal)];
+
+        public IReadOnlyList<AuthorizationEmployee> FindEmployeesOfUser(string userId, string organizationId) => [];
     }
 }

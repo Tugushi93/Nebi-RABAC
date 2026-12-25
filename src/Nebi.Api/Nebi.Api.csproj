@@ -44,6 +44,10 @@
     <ProjectReference Include="..\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Core\Nebi.AccessManagement.Chat.Core.csproj" />
     <ProjectReference Include="..\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Infrastructure\Nebi.AccessManagement.Chat.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Presentation\Nebi.AccessManagement.Chat.Presentation.csproj" />
+
+    <ProjectReference Include="..\Modules\AccessManagement\Tikito\Nebi.AccessManagement.Tikito.Core\Nebi.AccessManagement.Tikito.Core.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Tikito\Nebi.AccessManagement.Tikito.Infrastructure\Nebi.AccessManagement.Tikito.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\AccessManagement\Tikito\Nebi.AccessManagement.Tikito.Presentation\Nebi.AccessManagement.Tikito.Presentation.csproj" />
   </ItemGroup>
 
 </Project>

@@ -106,6 +106,45 @@ internal sealed class HrTestHost : IDisposable
             TargetId = target
         });
 
+    /// <summary>
+    /// The collection question, the way a product service asks it before a listing: resolve-scope
+    /// for the key, reduced to the verdict shape so a test reads it like a decision. An unscoped
+    /// key answers Unscoped; a scoped collection key answers with its reach or a denial.
+    /// </summary>
+    public AuthorizationDecisionResult Holds(
+        string userId,
+        string permissionKey,
+        string organizationId = "org-a",
+        string productId = "hr")
+    {
+        var resolution = _provider.GetRequiredService<IAuthorizationDecisionService>().ResolveScope(new ScopeResolutionInput
+        {
+            UserId = userId,
+            OrganizationId = organizationId,
+            ProductId = productId,
+            PermissionKey = permissionKey
+        });
+
+        return new AuthorizationDecisionResult(resolution.Allowed, resolution.Reason, resolution.Via);
+    }
+
+    /// <summary>
+    /// Gives an assignment the product's canonical reach, the Finance unit (DirectoryGroup dg-a-finance), through the real scope
+    /// handler, so that a scoped collection key configured on it has something to reach.
+    /// </summary>
+    public void Reach(string assignmentId, string organizationId = "org-a")
+    {
+        var result = Handler<Nebi.AccessManagement.HR.Core.Application.Features.Scopes.ConfigureAssignmentScope.ConfigureAssignmentScopeHandler>().Handle(
+            Context(organizationId, PlatformAdministrator),
+            assignmentId,
+            new Nebi.AccessManagement.HR.Core.Application.Features.Scopes.ConfigureAssignmentScope.ConfigureAssignmentScopeCommand([new Nebi.AccessManagement.HR.Core.Application.Features.Scopes.ConfigureAssignmentScope.ScopeRowRequest("DirectoryGroup", "dg-a-finance")]));
+
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException($"Could not configure the reach of {assignmentId}: {result.ErrorCode} {result.Message}");
+        }
+    }
+
     public void Dispose() => _provider.Dispose();
 
     private sealed class ScopeIntegration(HrScopeIntegration declaration) : IProductScopeIntegration

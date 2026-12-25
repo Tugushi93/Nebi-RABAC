@@ -477,7 +477,7 @@ public sealed class OutcomeSteps
             .Select(row => row.GetProperty("kind").GetString() + ":" + (row.TryGetProperty("value", out var v) ? v.GetString() : null))
             .ToArray();
 
-        var expected = string.IsNullOrWhiteSpace(value) || value == "-" ? kind + ":" : kind + ":" + value;
+        var expected = string.IsNullOrWhiteSpace(value) || value == "-" ? kind + ":" : kind + ":" + _state.Resolve(value);
 
         Assert.True(
             rows.Contains(expected, StringComparer.OrdinalIgnoreCase),
@@ -588,11 +588,17 @@ public sealed class OutcomeSteps
 
     // ---- scope tables ---------------------------------------------------------------------------------
 
+    /// <summary>A scope value in a table may be a label a previous step remembered, such as a brand the scenario created.</summary>
+    private string? ResolveScopeValue(string? value)
+        => value is not null && (value.StartsWith('$') || value.StartsWith("the ", StringComparison.OrdinalIgnoreCase))
+            ? _state.Resolve(value)
+            : value;
+
     [Then("the assignment has exactly the scopes:")]
     public void ThenTheAssignmentHasExactlyTheScopes(DataTable table)
     {
         var expected = table.Rows
-            .Select(row => Describe(row["Kind"], table.Header.Contains("Value") ? row["Value"] : null))
+            .Select(row => Describe(row["Kind"], table.Header.Contains("Value") ? ResolveScopeValue(row["Value"]) : null))
             .OrderBy(row => row, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 

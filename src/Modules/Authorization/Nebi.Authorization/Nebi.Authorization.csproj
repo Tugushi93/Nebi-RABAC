@@ -12,7 +12,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nebi.Authorization.UnitTests" />
     <InternalsVisibleTo Include="Nebi.Api.IntegrationTests" />
-    <InternalsVisibleTo Include="Nebi.AccessManagement.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>

@@ -145,6 +145,7 @@ internal static class AccessConfigurationValidator
 
         ValidateRoleTemplatePermissions(draft, roleTemplates, permissions, errors);
         ValidateOrganizationProducts(draft, organizations, products, errors);
+        ValidateBrands(draft, organizations, products, brands, errors);
 
         foreach (var administrator in draft.PlatformAdministrators)
         {
@@ -398,6 +399,60 @@ internal static class AccessConfigurationValidator
     }
 
     /// <summary>Which organization may use which product: both ends must exist, once each.</summary>
+    /// <summary>
+    /// Brands and their availability per product.
+    /// </summary>
+    /// <remarks>
+    /// A brand belongs to one organization, and an availability row joins it to a product of
+    /// that same organization. A row naming another organization's brand would let a Brand scope
+    /// reach across the boundary the assignment does not cross.
+    /// </remarks>
+    private static void ValidateBrands(
+        AccessConfigurationDraft draft,
+        IReadOnlySet<string> organizations,
+        IReadOnlySet<string> products,
+        IReadOnlyDictionary<string, Brand> brands,
+        List<string> errors)
+    {
+        Unique(draft.Brands.Select(brand => brand.BrandId), "Brand", errors);
+
+        foreach (var brand in draft.Brands)
+        {
+            Require(organizations, brand.OrganizationId, $"Brand({brand.BrandId})", "organization", errors);
+
+            if (string.IsNullOrWhiteSpace(brand.Name))
+            {
+                errors.Add($"Brand({brand.BrandId}): a brand needs a name.");
+            }
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var link in draft.OrganizationProductBrands)
+        {
+            var label = $"OrganizationProductBrand({link.OrganizationId} -> {link.ProductId} -> {link.BrandId})";
+
+            Require(organizations, link.OrganizationId, label, "organization", errors);
+            Require(products, link.ProductId, label, "product", errors);
+
+            if (!brands.TryGetValue(link.BrandId, out var brand))
+            {
+                errors.Add($"{label}: references brand '{link.BrandId}', which does not exist.");
+            }
+            else if (!Matches(brand.OrganizationId, link.OrganizationId))
+            {
+                errors.Add(
+                    $"{label}: brand '{link.BrandId}' belongs to organization '{brand.OrganizationId}', " +
+                    $"not '{link.OrganizationId}'.");
+            }
+
+            if (!seen.Add(link.OrganizationId + "" + link.ProductId + "" + link.BrandId))
+            {
+                errors.Add($"{label}: duplicate assignment.");
+            }
+        }
+    }
+
     private static void ValidateOrganizationProducts(
         AccessConfigurationDraft draft,
         IReadOnlySet<string> organizations,

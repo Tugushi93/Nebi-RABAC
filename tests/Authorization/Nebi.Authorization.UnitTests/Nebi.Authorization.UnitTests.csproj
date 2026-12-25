@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\..\src\Modules\AccessManagement\HR\Nebi.AccessManagement.HR.Infrastructure\Nebi.AccessManagement.HR.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\src\Modules\AccessManagement\CRM\Nebi.AccessManagement.CRM.Infrastructure\Nebi.AccessManagement.CRM.Infrastructure.csproj" />
     <ProjectReference Include="..\..\..\src\Modules\AccessManagement\Chat\Nebi.AccessManagement.Chat.Infrastructure\Nebi.AccessManagement.Chat.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\src\Modules\AccessManagement\Tikito\Nebi.AccessManagement.Tikito.Infrastructure\Nebi.AccessManagement.Tikito.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

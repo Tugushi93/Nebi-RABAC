@@ -46,8 +46,8 @@ public class SeedIntegrityTests
 
         // Every registered product, plus the two the platform seeds itself: the administrative
         // product, and a platform-wide disabled one for the product_inactive decisions.
-        Assert.Equal(["chat", "crm", "hr"], Contributions().Select(contribution => Assert.Single(contribution.Tables.Products).ProductId).OrderBy(id => id, StringComparer.Ordinal));
-        Assert.Equal(["access", "chat", "crm", "hr", "legacy"], products.Keys.OrderBy(id => id, StringComparer.Ordinal));
+        Assert.Equal(["chat", "crm", "hr", "tikito"], Contributions().Select(contribution => Assert.Single(contribution.Tables.Products).ProductId).OrderBy(id => id, StringComparer.Ordinal));
+        Assert.Equal(["access", "chat", "crm", "hr", "legacy", "tikito"], products.Keys.OrderBy(id => id, StringComparer.Ordinal));
         Assert.Equal(EntityStatus.Active, products["access"].Status);
         Assert.Equal(EntityStatus.Disabled, products["legacy"].Status);
 
@@ -268,7 +268,37 @@ public class SeedIntegrityTests
             Assert.All(contribution.Tables.Roles, role => Assert.Equal(productId, role.ProductId));
             Assert.All(contribution.Tables.Groups, group => Assert.Equal(productId, group.ProductId));
             Assert.All(contribution.Tables.OrganizationProducts, row => Assert.Equal(productId, row.ProductId));
+            Assert.All(contribution.Tables.OrganizationProductBrands, row => Assert.Equal(productId, row.ProductId));
+
+            // Brands are platform rows; a product contributes availability rows and never a brand.
+            Assert.Empty(contribution.Tables.Brands);
         }
+    }
+
+    [Fact]
+    public void Every_brand_availability_row_names_a_platform_brand_of_the_same_organization()
+    {
+        var seed = Shipped();
+        var brands = seed.Brands.ToDictionary(brand => brand.BrandId, StringComparer.Ordinal);
+
+        Assert.NotEmpty(seed.OrganizationProductBrands);
+        Assert.All(seed.OrganizationProductBrands, link =>
+        {
+            Assert.True(brands.TryGetValue(link.BrandId, out var brand), $"{link.BrandId} is not a platform brand.");
+            Assert.Equal(brand!.OrganizationId, link.OrganizationId);
+        });
+    }
+
+    [Fact]
+    public void A_brand_availability_row_for_another_organizations_brand_is_refused()
+    {
+        var tables = Shipped();
+        var errors = Validate(tables with
+        {
+            OrganizationProductBrands = [.. tables.OrganizationProductBrands, new OrganizationProductBrand("org-a", "tikito", "brand-b-1", EntityStatus.Active)]
+        });
+
+        Assert.Contains(errors, error => error.Contains("brand-b-1") && error.Contains("belongs to organization"));
     }
 
     // ---- helpers ---------------------------------------------------------------------------------

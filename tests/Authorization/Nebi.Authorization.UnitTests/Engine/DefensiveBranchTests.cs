@@ -264,5 +264,14 @@ public class DefensiveBranchTests
         public bool IsProductEnabledForOrganization(string organizationId, string productId) => false;
 
         public bool IsProductSubscribed(string organizationId, string productId) => false;
+
+        public bool IsBrandAvailable(string organizationId, string productId, string brandId)
+            => Brands.Any(brand => brand.Id == brandId && brand.OrganizationId == organizationId);
+
+        public IReadOnlyList<string> GetAvailableBrandIds(string organizationId, string productId)
+            => [.. Brands.Where(brand => brand.OrganizationId == organizationId).Select(brand => brand.Id).Order(StringComparer.Ordinal)];
+
+        public IReadOnlyList<AuthorizationEmployee> FindEmployeesOfUser(string userId, string organizationId)
+            => [.. Employees.Where(employee => employee.UserId == userId && employee.OrganizationId == organizationId).Select(employee => new AuthorizationEmployee(employee.Id, employee.OrganizationId, employee.UserId))];
     }
 }

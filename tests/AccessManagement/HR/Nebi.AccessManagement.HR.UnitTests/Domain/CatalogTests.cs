@@ -53,6 +53,10 @@ public class CatalogTests
     {
         Assert.Equal(ScopeDimension.Person, HrPermissionCatalog.All.Single(permission => permission.PermissionKey == HrPermissionCatalog.EmployeeUpdate).TargetDimension);
         Assert.Equal(ScopeDimension.Brand, HrPermissionCatalog.All.Single(permission => permission.PermissionKey == HrPermissionCatalog.BrandReportRead).TargetDimension);
-        Assert.Equal(ScopeDimension.None, HrPermissionCatalog.All.Single(permission => permission.PermissionKey == HrPermissionCatalog.EmployeeList).TargetDimension);
+        // Listing employees is a collection permission over people: a listing shows only the
+        // employees inside the caller's reach, so the key carries the Person dimension and is
+        // narrowed by scope resolution rather than decided over one target.
+        Assert.Equal(ScopeDimension.Person, HrPermissionCatalog.All.Single(permission => permission.PermissionKey == HrPermissionCatalog.EmployeeList).TargetDimension);
+        Assert.Equal(ScopeDimension.None, HrPermissionCatalog.All.Single(permission => permission.PermissionKey == HrPermissionCatalog.ProfileRead).TargetDimension);
     }
 }

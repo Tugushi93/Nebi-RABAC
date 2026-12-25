@@ -309,7 +309,7 @@ Feature: Configured and effective permissions
     And the effective permissions are "hr.employee.update"
     And permission "hr.brand-report.read" is configured but not effective because "no_scope_row"
 
-  Scenario: A permission that declares no dimension needs no reach
+  Scenario: A permission that declares no dimension needs no reach, and a collection permission does
     Given the organization administrator of "org-a" is signed in
     And a custom role "Unscoped" exists in "hr" of "org-a" with permissions "hr.employee.list, hr.profile.read" as "$role"
     And a group "Unscoped" exists in "hr" of "org-a" as "$group"
@@ -317,9 +317,11 @@ Feature: Configured and effective permissions
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
 
     When the effective access of "user-bidzina" in "hr" of "org-a" is read
-    # No scope row anywhere, and both keys are effective, because neither declares a dimension.
+    # No scope row anywhere. The profile key declares no dimension and is effective; the listing
+    # is a collection permission over people and, with nothing to list, is not.
     Then the configured permissions are "hr.employee.list, hr.profile.read"
-    And the effective permissions are "hr.employee.list, hr.profile.read"
+    And the effective permissions are "hr.profile.read"
+    And permission "hr.employee.list" is configured but not effective because "no_scope_row"
 
   Scenario: One permission reached through two assignments with different reaches is effective once
     Given the organization administrator of "org-a" is signed in

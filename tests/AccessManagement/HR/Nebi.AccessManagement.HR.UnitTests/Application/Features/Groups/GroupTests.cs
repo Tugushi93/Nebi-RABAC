@@ -122,7 +122,7 @@ public class GroupTests
         Assert.Equal("Renamed", result.Value!.Name);
         Assert.Contains("user-nino", result.Value.MemberUserIds);
         Assert.Contains("role-a-hr-manager", result.Value.RoleIds);
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public class GroupTests
     {
         using var host = new HrTestHost();
 
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
 
         Assert.True(host.Handler<DeleteGroupHandler>().Handle(HrTestHost.Context(), "grp-a-hr-managers").Succeeded);
 
@@ -239,7 +239,7 @@ public class GroupTests
         Assert.Null(view.FindAssignment("assignment-a-hr-manager"));
         Assert.Empty(view.GetGroupMembers("grp-a-hr-managers"));
 
-        var revoked = host.Decide("user-nino", "hr.employee.list");
+        var revoked = host.Holds("user-nino", "hr.employee.list");
         Assert.False(revoked.Allowed);
         Assert.Equal(DecisionReasonCodes.NoGrant, revoked.Reason);
 

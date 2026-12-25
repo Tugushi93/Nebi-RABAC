@@ -129,9 +129,11 @@ public class SameAssignmentInvariantTests
             .Assign("asg-list", "grp-a-three", "role-a-manager")
             .Engine();
 
-        // The third assignment carries update, read and list with no reach at all. It adds the
-        // unscoped list and nothing else: it must not let update reach Engineering or read reach Finance.
-        Assert.True(engine.Decide(Manager, OrgA, Hr, EmployeeList).Allowed);
+        // The third assignment carries update, read, list and profile with no reach at all. It adds
+        // the unscoped profile key and nothing else: it must not let update reach Engineering, read
+        // reach Finance, or the listing reach anybody.
+        Assert.True(engine.Decide(Manager, OrgA, Hr, ProfileRead).Allowed);
+        Assert.Equal(DecisionReasonCodes.TargetMissing, engine.Decide(Manager, OrgA, Hr, EmployeeList).Reason);
         Assert.True(engine.Person(Manager, OrgA, Hr, EmployeeUpdate, Finance1).Allowed);
         Assert.True(engine.Person(Manager, OrgA, Hr, EmployeeRead, Eng1).Allowed);
         Assert.Equal(DecisionReasonCodes.TargetOutsideScope, engine.Person(Manager, OrgA, Hr, EmployeeUpdate, Eng1).Reason);

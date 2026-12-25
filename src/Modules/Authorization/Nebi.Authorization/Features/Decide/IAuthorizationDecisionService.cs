@@ -31,6 +31,27 @@ public interface IAuthorizationDecisionService
     /// </para>
     /// </remarks>
     EffectivePermissionsResult GetEffectivePermissions(EffectivePermissionsInput input);
+
+    /// <summary>
+    /// The resource scope a user may exercise one permission over, for a product service that
+    /// has to filter a collection.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The same gates as <see cref="Decide"/>, the same assignments, and the same-assignment
+    /// invariant: only rows of assignments that carry the permission contribute. What comes back
+    /// is a description of the reach — directory groups, persons, brands, or the whole
+    /// organization — never the resources themselves. Applying it to a query is the product's
+    /// job; this service holds no product data.
+    /// </para>
+    /// <para>
+    /// A denial here is the denial <see cref="Decide"/> would give for every target. An Allow
+    /// says which of three shapes the reach has: unscoped (the permission has no dimension),
+    /// restricted (the listed identifiers and nothing else), or unrestricted (an explicit
+    /// EveryoneInOrganization or AllBrandsOfOrganization row).
+    /// </para>
+    /// </remarks>
+    ScopeResolutionResult ResolveScope(ScopeResolutionInput input);
 }
 
 /// <summary>The inputs of one decision, as received from the proxy.</summary>
@@ -52,8 +73,8 @@ public sealed record AuthorizationDecisionInput
 
 /// <summary>The outcome of one decision.</summary>
 /// <param name="Via">
-/// The assignments that produced an Allow, or that were considered for a scope denial. Diagnostic
-/// only; the proxy does not read it.
+/// The assignments that produced an Allow, or that were considered for a scope denial, in a
+/// fixed order. Diagnostic only; the proxy does not read it.
 /// </param>
 public sealed record AuthorizationDecisionResult(bool Allowed, string Reason, IReadOnlyList<string> Via)
 {
@@ -146,3 +167,82 @@ public sealed record EffectiveAssignmentSummary(
 
 /// <param name="Value">Absent for the kinds that take their meaning from the asker.</param>
 public sealed record AssignmentScopeSummary(string Kind, string? Value);
+
+// ---- collection scope resolution -------------------------------------------------------------------
+
+/// <summary>The inputs of one scope resolution: the same context a decision takes, without a target.</summary>
+public sealed record ScopeResolutionInput
+{
+    public required string UserId { get; init; }
+
+    public required string OrganizationId { get; init; }
+
+    public required string ProductId { get; init; }
+
+    public required string PermissionKey { get; init; }
+}
+
+/// <summary>The shape of a resolved reach.</summary>
+public static class ResolvedScopeKinds
+{
+    /// <summary>The permission declares no dimension: it is exercised over the collection as a whole.</summary>
+    public const string Unscoped = "Unscoped";
+
+    /// <summary>Exactly the listed identifiers, and nothing else. The lists may be empty.</summary>
+    public const string Restricted = "Restricted";
+
+    /// <summary>An explicit EveryoneInOrganization or AllBrandsOfOrganization row: every resource of the organization in this product.</summary>
+    public const string Unrestricted = "Unrestricted";
+}
+
+/// <summary>
+/// The outcome of one scope resolution.
+/// </summary>
+/// <param name="Allowed">
+/// False when the permission cannot be exercised at all here: a context gate failed, the key is
+/// unknown or foreign, no assignment carries it, or none that does has a reach of its dimension.
+/// Then <paramref name="Scope"/> is <c>null</c> and <paramref name="Reason"/> says why.
+/// </param>
+/// <param name="Via">
+/// The assignments the reach was collected from — those that carry the permission and, for a
+/// scoped key, contributed at least one row of its dimension — in a fixed order.
+/// </param>
+public sealed record ScopeResolutionResult(
+    bool Allowed,
+    string Reason,
+    ResolvedScope? Scope,
+    IReadOnlyList<string> Via)
+{
+    public static ScopeResolutionResult Deny(string reason, params string[] via) => new(false, reason, null, via);
+
+    public static ScopeResolutionResult Allow(ResolvedScope scope, params string[] via)
+        => new(true, DecisionReasonCodes.Allowed, scope, via);
+}
+
+/// <summary>
+/// A reach, described so a product service can apply it to its own query.
+/// </summary>
+/// <param name="Dimension"><c>None</c>, <c>Person</c> or <c>Brand</c>, as the permission declares it.</param>
+/// <param name="Kind">One of <see cref="ResolvedScopeKinds"/>.</param>
+/// <param name="PersonIds">
+/// Person dimension: explicitly named employees, plus the caller's own records for a Self row.
+/// Only records that exist in the organization.
+/// </param>
+/// <param name="DirectoryGroupIds">
+/// Person dimension: the prepared directory groups named by the rows. Which employees each
+/// contains is the directory's answer, which the product asks the directory for.
+/// </param>
+/// <param name="EveryoneInOrganization">Person dimension: an explicit EveryoneInOrganization row was found.</param>
+/// <param name="BrandIds">
+/// Brand dimension: the brands in reach that are currently available in this product. For an
+/// AllBrandsOfOrganization row this is every available brand at the time of resolution.
+/// </param>
+/// <param name="AllBrandsOfOrganization">Brand dimension: an explicit AllBrandsOfOrganization row was found.</param>
+public sealed record ResolvedScope(
+    string Dimension,
+    string Kind,
+    IReadOnlyList<string> PersonIds,
+    IReadOnlyList<string> DirectoryGroupIds,
+    bool EveryoneInOrganization,
+    IReadOnlyList<string> BrandIds,
+    bool AllBrandsOfOrganization);

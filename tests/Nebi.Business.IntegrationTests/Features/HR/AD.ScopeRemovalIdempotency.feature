@@ -58,15 +58,16 @@ Feature: Removing the reach of an assignment is idempotent
     When the effective access of "user-bidzina" in "hr" of "org-a" is read
     # Removing the reach deleted no configuration: both keys are still granted by the role.
     Then the configured permissions are "hr.employee.update, hr.employee.list"
-    # But the scope-bearing one now reaches nobody, so it is not usable, and the summary says why
-    # in the same vocabulary the decision uses.
-    And the effective permissions are "hr.employee.list"
+    # But both are scope-bearing, over people, so neither reaches anybody now, and the summary
+    # says why in the same vocabulary the decision and the collection question use.
+    And no effective permissions are held
     And permission "hr.employee.update" is configured but not effective because "no_scope_row"
+    And permission "hr.employee.list" is configured but not effective because "no_scope_row"
     And the effective permissions are a subset of the configured permissions
-    # The permission with no scope dimension never consulted scope and is unaffected.
-    When a gateway asks whether "user-bidzina" may "hr.employee.list" in "hr" of "org-a"
-    Then access is allowed
-    And access is granted through assignment "$assignment"
+    When a product service resolves the scope of "user-bidzina" for "hr.employee.list" in "hr" of "org-a"
+    Then the scope is denied
+    And the scope reason is "no_scope_row"
+    And the scope was collected from assignments "$assignment"
 
   Scenario: A reach removed can be configured again
     Given the scope of assignment "$assignment" is "DirectoryGroup" "dg-a-finance" in "org-a"
@@ -106,13 +107,15 @@ Feature: Removing the reach of an assignment is idempotent
     When the scope of assignment "assignment-a-crm-operator" in "org-a" is removed
     Then the request is refused with HTTP 404
 
-  Scenario: An administrator without the scope key cannot remove a reach, idempotent or not
-    Given the Platform Administrator is signed in
-    And a group "Narrow admins" exists in "access" of "org-a" as "$adminGroup"
-    And a custom role "Reader" exists in "access" of "org-a" with permissions "access.directory.read" as "$adminRole"
-    And role "$adminRole" is assigned to group "$adminGroup" in "access" of "org-a" as "$adminAssignment"
-    And "user-tamar" is a member of group "$adminGroup" in "access" of "org-a"
+  Scenario: A member without administrative authority cannot remove a reach, idempotent or not
+    # There are two administrative tiers and nothing narrower. A member of org-a who holds neither
+    # cannot remove a reach, and the refusal names the key the operation requires.
     Given "user-tamar" is signed in
+    When the scope of assignment "assignment-a-hr-manager" in "org-a" is removed
+    Then the request is refused with HTTP 403
+    And the message mentions "access.scope.manage"
+    # Not even a session for the product itself helps: a business token administers nothing.
+    Given "user-tamar" is signed in to "org-a" for product "hr"
     When the scope of assignment "assignment-a-hr-manager" in "org-a" is removed
     Then the request is refused with HTTP 403
     # The reach is exactly as it was.

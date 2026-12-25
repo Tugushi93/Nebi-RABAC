@@ -3,8 +3,8 @@ Feature: Organization administration
   nothing outside it.
 
   There is no per-product delegation: one administrator covers HR, CRM and Chat alike. What they
-  cannot do is cross into another organization, enable a product, or reach the access product
-  that carries the administrative permissions themselves.
+  cannot do is cross into another organization, enable a product, or touch the administrative
+  permissions themselves, which only the platform tier grants and revokes.
 
   Scenario: An Organization Administrator reads the configuration of every enabled product
     # Reach, not authority: this says the administrative surface of each enabled product answers
@@ -49,14 +49,21 @@ Feature: Organization administration
     Then access is denied
     And the reason is "no_grant"
 
-  Scenario: An Organization Administrator cannot reach the access product at all
-    # The access product carries the administrative permissions. Letting an organization
-    # administrator configure it would let them appoint administrators, or grant themselves a key
-    # they were missing, through ordinary group and role operations.
+  Scenario: An Organization Administrator cannot grant an administrative key through a product role
+    # The administrative permissions belong to the internal access product, which has no
+    # management surface: nobody configures it through group and role operations. An attempt to
+    # attach one of its keys to a role of a business product is refused as a key of another
+    # product, the role is unchanged, and the engine never sees a grant.
     Given the organization administrator of "org-a" is signed in
-    When the roles of "access" in "org-a" are listed
-    Then the request is refused with HTTP 403
-    And the message mentions "managed by the Platform Administrator"
+    And a custom role "Shadow" exists in "crm" of "org-a" as "$role"
+    When permission "access.group.manage" is attached to role "$role" in "crm" of "org-a"
+    Then the request is refused with HTTP 400
+    And the message mentions "belongs to product access"
+    When role "$role" is read in "crm" of "org-a"
+    Then the role carries no permissions
+    When a gateway asks whether "user-keti" may "access.group.manage" in "crm" of "org-a"
+    Then access is denied
+    And the reason is "permission_product_mismatch"
 
   Scenario: An Organization Administrator cannot modify a global Default Role template
     Given the organization administrator of "org-a" is signed in

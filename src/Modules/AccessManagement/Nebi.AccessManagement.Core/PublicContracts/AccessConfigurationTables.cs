@@ -58,6 +58,8 @@ public sealed record AccessConfigurationTables
 
     public IReadOnlyList<Brand> Brands { get; init; } = [];
 
+    public IReadOnlyList<OrganizationProductBrand> OrganizationProductBrands { get; init; } = [];
+
     /// <summary>Administrative change history, committed with the change it records.</summary>
     public IReadOnlyList<AuditRecord> AuditRecords { get; init; } = [];
 }

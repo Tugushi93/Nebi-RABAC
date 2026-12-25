@@ -216,6 +216,19 @@ internal static class PlatformSeedData
         new Assignment("assignment-b-access-manager", "org-b", "grp-b-access-managers", "role-b-access-admin")
     ];
 
+    // ---- brands ---------------------------------------------------------------------------------
+    //
+    // A brand belongs to an organization and is owned by the platform tier: created, renamed and
+    // switched on or off here. Which products a brand is available in is a separate per-product
+    // fact, contributed by each product's own seed as OrganizationProductBrand rows, so this
+    // table names no product.
+    public static IReadOnlyList<Brand> Brands =>
+    [
+        new Brand("brand-a-1", "org-a", "Upgaming GE", EntityStatus.Active),
+        new Brand("brand-a-2", "org-a", "Upgaming Mobile", EntityStatus.Active),
+        new Brand("brand-b-1", "org-b", "Upgaming EU", EntityStatus.Active)
+    ];
+
     /// <summary>The platform rows as one partial table set, for the composer to concatenate.</summary>
     public static AccessConfigurationTables Tables => new()
     {
@@ -232,6 +245,7 @@ internal static class PlatformSeedData
         RolePermissions = RolePermissions,
         Groups = Groups,
         GroupMemberships = GroupMemberships,
-        Assignments = Assignments
+        Assignments = Assignments,
+        Brands = Brands
     };
 }

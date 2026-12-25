@@ -39,6 +39,7 @@ internal sealed class AccessConfigurationBuilder
     private readonly List<AmEntities.DirectoryGroup> _directoryGroups = [];
     private readonly List<AmEntities.DirectoryGroupMember> _directoryGroupMembers = [];
     private readonly List<AmEntities.Brand> _brands = [];
+    private readonly List<AmEntities.OrganizationProductBrand> _organizationProductBrands = [];
 
     private int _scopeCounter;
 
@@ -174,9 +175,42 @@ internal sealed class AccessConfigurationBuilder
         return this;
     }
 
-    public AccessConfigurationBuilder Brand(string brandId, string organizationId)
+    /// <summary>A brand of the organization, available in the named products from the start.</summary>
+    /// <remarks>
+    /// Existence and status are the platform's; availability per product is a separate row. A
+    /// brand created with no products exists and is reached by nothing until it is given to one.
+    /// </remarks>
+    public AccessConfigurationBuilder Brand(string brandId, string organizationId, params string[] productIds)
+        => Brand(brandId, organizationId, active: true, productIds);
+
+    public AccessConfigurationBuilder Brand(string brandId, string organizationId, bool active, params string[] productIds)
     {
-        _brands.Add(new AmEntities.Brand(brandId, organizationId, brandId));
+        _brands.Add(new AmEntities.Brand(brandId, organizationId, brandId, Status(active)));
+        _organizationProductBrands.AddRange(productIds.Select(productId =>
+            new AmEntities.OrganizationProductBrand(organizationId, productId, brandId, AmEntities.EntityStatus.Active)));
+        return this;
+    }
+
+    /// <summary>Gives an existing brand to a product, or switches its availability there off.</summary>
+    public AccessConfigurationBuilder BrandInProduct(string brandId, string productId, bool active = true)
+    {
+        var brand = _brands.Single(candidate => candidate.BrandId == brandId);
+        _organizationProductBrands.RemoveAll(link => link.BrandId == brandId && link.ProductId == productId);
+        _organizationProductBrands.Add(new AmEntities.OrganizationProductBrand(brand.OrganizationId, productId, brandId, Status(active)));
+        return this;
+    }
+
+    public AccessConfigurationBuilder DisableBrand(string brandId)
+    {
+        var index = _brands.FindIndex(candidate => candidate.BrandId == brandId);
+        _brands[index] = _brands[index] with { Status = AmEntities.EntityStatus.Disabled };
+        return this;
+    }
+
+    public AccessConfigurationBuilder EnableBrand(string brandId)
+    {
+        var index = _brands.FindIndex(candidate => candidate.BrandId == brandId);
+        _brands[index] = _brands[index] with { Status = AmEntities.EntityStatus.Active };
         return this;
     }
 
@@ -249,6 +283,7 @@ internal sealed class AccessConfigurationBuilder
     public AccessConfigurationBuilder RemoveBrand(string brandId)
     {
         _brands.RemoveAll(brand => brand.BrandId == brandId);
+        _organizationProductBrands.RemoveAll(link => link.BrandId == brandId);
         _scopes.RemoveAll(scope => scope.Kind == AmEntities.ScopeKind.Brand && scope.Value == brandId);
         return this;
     }
@@ -287,7 +322,8 @@ internal sealed class AccessConfigurationBuilder
             Employees = [.. tables.Employees.Reverse()],
             DirectoryGroups = [.. tables.DirectoryGroups.Reverse()],
             DirectoryGroupMembers = [.. tables.DirectoryGroupMembers.Reverse()],
-            Brands = [.. tables.Brands.Reverse()]
+            Brands = [.. tables.Brands.Reverse()],
+            OrganizationProductBrands = [.. tables.OrganizationProductBrands.Reverse()]
         };
     }
 
@@ -322,7 +358,8 @@ internal sealed class AccessConfigurationBuilder
             AssignmentScopes = Shuffle(tables.AssignmentScopes),
             Employees = Shuffle(tables.Employees),
             DirectoryGroupMembers = Shuffle(tables.DirectoryGroupMembers),
-            Brands = Shuffle(tables.Brands)
+            Brands = Shuffle(tables.Brands),
+            OrganizationProductBrands = Shuffle(tables.OrganizationProductBrands)
         };
     }
 
@@ -344,7 +381,8 @@ internal sealed class AccessConfigurationBuilder
         Employees = [.. _employees],
         DirectoryGroups = [.. _directoryGroups],
         DirectoryGroupMembers = [.. _directoryGroupMembers],
-        Brands = [.. _brands]
+        Brands = [.. _brands],
+        OrganizationProductBrands = [.. _organizationProductBrands]
     };
 
     /// <summary>The real engine over this configuration, composed the way the host composes it.</summary>

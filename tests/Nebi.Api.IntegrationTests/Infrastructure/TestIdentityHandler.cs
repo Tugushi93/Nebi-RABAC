@@ -19,6 +19,10 @@ public sealed class TestIdentityHandler : AuthenticationHandler<AuthenticationSc
     public const string SchemeName = "Test";
     public const string UserHeader = "X-Test-User";
     public const string OrganizationsHeader = "X-Test-Organizations";
+    public const string ProductHeader = "X-Test-Product";
+
+    /// <summary>The application context an administrative session names; a product token names its product.</summary>
+    public const string AccessManagementProduct = "access-management";
 
     public TestIdentityHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -36,6 +40,14 @@ public sealed class TestIdentityHandler : AuthenticationHandler<AuthenticationSc
         }
 
         var claims = new List<Claim> { new("sub", userId.ToString()) };
+
+        // The session's application context. Absent means an administrative session, which is
+        // what nearly every test opens; a test proving that a product token is refused sets it.
+        claims.Add(new Claim(
+            "productId",
+            Request.Headers.TryGetValue(ProductHeader, out var product) && !string.IsNullOrWhiteSpace(product)
+                ? product.ToString()
+                : AccessManagementProduct));
 
         if (Request.Headers.TryGetValue(OrganizationsHeader, out var organizations))
         {

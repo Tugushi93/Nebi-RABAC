@@ -105,7 +105,31 @@ public sealed class ConfigureAssignmentScopeHandler
                     continue;
                 }
 
-                rows.Add(new AssignmentScope(assignmentId + "-scope-" + position, assignmentId, kind, row.Value.Trim()));
+                var value = row.Value.Trim();
+
+                // A Brand row must name a brand of this organization that is active and available
+                // to HR here. Availability is platform-owned; HR only checks it, so a row can never
+                // be stored that grants nothing today and something the day the platform changes.
+                if (kind == ScopeKind.Brand)
+                {
+                    var brand = view.FindBrand(value);
+
+                    if (brand is null || !Identifiers.Same(brand.OrganizationId, context.OrganizationId))
+                    {
+                        errors.Add($"Row {position}: brand '{value}' does not exist in organization {context.OrganizationId}.");
+                        continue;
+                    }
+
+                    if (!view.IsBrandAvailable(context.OrganizationId, context.ProductId, value))
+                    {
+                        errors.Add(
+                            $"Row {position}: brand '{value}' is not available to {context.ProductId} in organization " +
+                            $"{context.OrganizationId}. A Platform Administrator enables brands per product.");
+                        continue;
+                    }
+                }
+
+                rows.Add(new AssignmentScope(assignmentId + "-scope-" + position, assignmentId, kind, value));
                 continue;
             }
 

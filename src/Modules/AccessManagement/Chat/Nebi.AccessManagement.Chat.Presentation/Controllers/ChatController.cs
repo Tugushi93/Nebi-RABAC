@@ -60,7 +60,7 @@ namespace Nebi.AccessManagement.Chat.Presentation.Controllers;
 /// </para>
 /// </remarks>
 [ApiController]
-[Authorize]
+[Authorize(Policy = "AccessManagementSession")]
 [Route("api/access-management/chat")]
 [Tags("Access Management / Chat")]
 public sealed class ChatController : ControllerBase
@@ -74,7 +74,7 @@ public sealed class ChatController : ControllerBase
     /// all, and the product is not input either.
     /// </remarks>
     private ChatRequestContext Context(string organizationId)
-        => new(this.ActorId(), organizationId, this.CorrelationId());
+        => new(this.ActorId(), organizationId, this.CorrelationId(), this.AssertedOrganizationIds());
 
     #region Groups
 

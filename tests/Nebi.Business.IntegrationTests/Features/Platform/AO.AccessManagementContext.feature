@@ -29,8 +29,8 @@ Feature: The access management context
     Given the organization administrator of "org-a" is signed in
     When the access management context is read
     Then the request succeeds
-    # org-a subscribes to hr, crm and chat. In that order, because the order is by identifier.
-    And the context lists exactly the products "chat, crm, hr"
+    # org-a subscribes to hr, crm, chat and tikito. In that order, because the order is by identifier.
+    And the context lists exactly the products "chat, crm, hr, tikito"
     And the listed products are in a deterministic order
 
   Scenario: The internal access product is never offered as a business product
@@ -44,8 +44,8 @@ Feature: The access management context
     Given the organization administrator of "org-b" is signed in
     When the access management context is read
     Then the request succeeds
-    # org-b has hr and crm, and was never given chat.
-    And the context lists exactly the products "crm, hr"
+    # org-b has hr, crm and tikito, and was never given chat.
+    And the context lists exactly the products "crm, hr, tikito"
     And the context does not list product "chat"
 
   Scenario: A globally retired product is not offered even to an organization that has it
@@ -56,12 +56,17 @@ Feature: The access management context
 
   # ---- what each product is ------------------------------------------------------------------------
 
-  Scenario: The scoped product declares its mode and every scope kind its integration accepts
+  Scenario: The scoped products declare their mode and every scope kind their integration accepts
     Given the organization administrator of "org-a" is signed in
     When the access management context is read
     Then product "hr" has authorization mode "ScopedRbac"
     And product "hr" supports scopes
     And product "hr" supports exactly the scope kinds "Person, DirectoryGroup, EveryoneInOrganization, Self, Brand, AllBrandsOfOrganization"
+    # Tikito evaluates the Brand dimension only: no person kind is offered for it.
+    And product "tikito" has authorization mode "ScopedRbac"
+    And product "tikito" supports scopes
+    And product "tikito" supports exactly the scope kinds "Brand, AllBrandsOfOrganization"
+    And product "tikito" allows "canManageScopes"
 
   Scenario Outline: A standard product declares no scope and offers no scope kinds
     Given the organization administrator of "org-a" is signed in
@@ -97,46 +102,76 @@ Feature: The access management context
     And product "crm" allows "canManageAssignments"
     And product "crm" allows "canViewAudit"
 
-  Scenario: A narrow administrator is offered only what they may actually do
-    # Built by the platform tier: a role in the access product carrying one key and nothing else.
+  Scenario: An appointment gives the whole administrative surface, and there is nothing narrower
+    # There are two administrative tiers and nothing in between. A member who holds no
+    # administrative authority is not offered a partial list of actions; they are refused. Once
+    # appointed, every capability is theirs on the next read, with no new token.
+    Given "user-bidzina" is signed in
+    When the access management context is read
+    Then the request is refused with HTTP 403
+
     Given the Platform Administrator is signed in
-    And a custom role "Narrow reader" exists in "access" of "org-a" with permissions "access.directory.read" as "$role"
-    And a group "Narrow readers" exists in "access" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "access" of "org-a" as "$assignment"
-    And "user-bidzina" is a member of group "$group" in "access" of "org-a"
+    When "user-bidzina" is appointed administrator of organization "org-a"
+    Then the request succeeds
 
     Given "user-bidzina" is signed in
     When the access management context is read
     Then the request succeeds
     And the context organization is "org-a"
     And the context reports organization administration
-    # Exactly the one key they hold, and none of the six they do not.
+    And the context reports no platform administration
     And product "crm" allows "canViewDirectory"
-    And product "crm" does not allow "canManageGroups"
-    And product "crm" does not allow "canManageRoles"
-    And product "crm" does not allow "canManagePermissions"
-    And product "crm" does not allow "canManageAssignments"
-    And product "crm" does not allow "canViewAudit"
-    And product "hr" does not allow "canManageScopes"
+    And product "crm" allows "canManageGroups"
+    And product "crm" allows "canManageRoles"
+    And product "crm" allows "canManagePermissions"
+    And product "crm" allows "canManageAssignments"
+    And product "crm" allows "canViewAudit"
+    And product "hr" allows "canManageScopes"
+    And product "tikito" allows "canManageScopes"
+    And product "crm" does not allow "canManageScopes"
 
   Scenario: The context agrees with what the management endpoints actually allow
-    # A capability that says yes where the operation says no would be worse than no capability.
+    # A capability that says yes where the operation says no would be worse than no capability,
+    # and a context that still says yes after the authority was revoked would be the same thing.
     Given the Platform Administrator is signed in
-    And a custom role "Narrow reader" exists in "access" of "org-a" with permissions "access.directory.read" as "$role"
-    And a group "Narrow readers" exists in "access" of "org-a" as "$group"
-    And role "$role" is assigned to group "$group" in "access" of "org-a" as "$assignment"
-    And "user-bidzina" is a member of group "$group" in "access" of "org-a"
-
-    Given "user-bidzina" is signed in
+    And "user-tamar" is appointed administrator of organization "org-a"
+    Given "user-tamar" is signed in
     When the access management context is read
     Then product "crm" allows "canViewDirectory"
-    And product "crm" does not allow "canManageGroups"
-    # canViewDirectory said yes, and the read works.
+    And product "crm" allows "canManageGroups"
+    # Both said yes, and both work.
     When the groups of "crm" in "org-a" are listed
     Then the request succeeds
-    # canManageGroups said no, and the write is refused.
-    When a group "Should not exist" is created in "crm" of "org-a"
+    When a group "Agreed" is created in "crm" of "org-a"
+    Then the request answers HTTP 201
+
+    Given the Platform Administrator is signed in
+    When the administrator role of "user-tamar" in organization "org-a" is revoked
+    Then the request succeeds
+    # The same token. The context is refused, and so is every operation it would have described.
+    Given "user-tamar" is signed in
+    When the access management context is read
     Then the request is refused with HTTP 403
+    When the groups of "crm" in "org-a" are listed
+    Then the request is refused with HTTP 403
+    When a group "Disagreed" is created in "crm" of "org-a"
+    Then the request is refused with HTTP 403
+
+  Scenario: A business product session opens no administrative context
+    # The same administrator, holding a token for HR rather than for the administrative
+    # application. The token says what it was opened for, and the administrative surface is not it.
+    Given "user-keti" is signed in to "org-a" for product "hr"
+    When the access management context is read
+    Then the request is refused with HTTP 403
+    When the groups of "hr" in "org-a" are listed
+    Then the request is refused with HTTP 403
+    When a group "From a product token" is created in "hr" of "org-a"
+    Then the request is refused with HTTP 403
+    # The administrative session of the same person works as before.
+    Given the organization administrator of "org-a" is signed in
+    When the access management context is read
+    Then the request succeeds
+    And the context reports organization administration
 
   # ---- the platform administrator ------------------------------------------------------------------
 
@@ -158,7 +193,7 @@ Feature: The access management context
     Then the request succeeds
     And the context organization is "org-a"
     And the context reports platform administration
-    And the context lists exactly the products "chat, crm, hr"
+    And the context lists exactly the products "chat, crm, hr, tikito"
     And the context offers platform capabilities
     # Administrative authority over everything configurable here...
     And product "hr" allows every administrative action
@@ -177,17 +212,36 @@ Feature: The access management context
     When the access management context of "org-b" is read
     Then the request succeeds
     And the context organization is "org-b"
-    And the context lists exactly the products "crm, hr"
+    And the context lists exactly the products "crm, hr, tikito"
 
   # ---- choosing the organization ---------------------------------------------------------------------
 
-  Scenario: An identity asserting several organizations must say which one
-    # user-dato is an active member of org-a and org-b. Choosing the first would make the answer
-    # depend on enumeration order and would quietly administer the wrong organization.
-    Given "user-dato" is signed in
-    When the access management context is read
-    Then the request is refused with HTTP 400
+  Scenario: A session names one organization, so an administrator of two opens one session per organization
+    # user-dato is an active member of org-a and org-b. A token that names no organization is
+    # refused rather than guessed: choosing the first would make the answer depend on enumeration
+    # order and would quietly administer the wrong organization.
+    When a development token is requested with no organization for "user-dato" for product "access-management"
+    Then the token is refused with reason "missing_parameter"
     And the message mentions "organizationId"
+
+    Given the Platform Administrator is signed in
+    And "user-dato" is appointed administrator of organization "org-a"
+    And "user-dato" is appointed administrator of organization "org-b"
+
+    Given "user-dato" is signed in to "org-a"
+    When the access management context is read
+    Then the request succeeds
+    And the context organization is "org-a"
+    And the context lists exactly the products "chat, crm, hr, tikito"
+    Given "user-dato" is signed in to "org-b"
+    When the access management context is read
+    Then the request succeeds
+    And the context organization is "org-b"
+    And the context lists exactly the products "crm, hr, tikito"
+    # A session opened in org-a cannot select org-b, whatever the membership says.
+    Given "user-dato" is signed in to "org-a"
+    When the access management context of "org-b" is read
+    Then the request is refused with HTTP 403
 
   Scenario: An administrator cannot select an organization they do not belong to
     Given the organization administrator of "org-a" is signed in
@@ -205,7 +259,17 @@ Feature: The access management context
     Then the request is refused with HTTP 403
 
   Scenario: A disabled account is refused
-    Given "user-ana" is signed in
+    # user-ana is disabled in the identity system: no session is opened for her at all. An
+    # administrator whose account is switched off after signing in keeps the token and loses the
+    # context on the next read.
+    When a development token is requested for "user-ana" in "org-a" for product "access-management"
+    Then the token is refused with reason "user_disabled"
+
+    Given the organization administrator of "org-a" is signed in
+    When the access management context is read
+    Then the request succeeds
+    When the account of "user-keti" is disabled
+    Given "user-keti" is signed in
     When the access management context is read
     Then the request is refused with HTTP 403
 
@@ -247,7 +311,7 @@ Feature: The access management context
   Scenario: One token administers every enabled product without being reissued
     Given the organization administrator of "org-a" is signed in
     When the access management context is read
-    Then the context lists exactly the products "chat, crm, hr"
+    Then the context lists exactly the products "chat, crm, hr, tikito"
     # The same signed-in administrator, three products, no new token anywhere.
     When the groups of "hr" in "org-a" are listed
     Then the request succeeds
@@ -276,7 +340,7 @@ Feature: The access management context
     Given the organization administrator of "org-b" is signed in
     When the access management context is read
     Then the context organization is "org-b"
-    And the context lists exactly the products "crm, hr"
+    And the context lists exactly the products "crm, hr, tikito"
     Given the organization administrator of "org-a" is signed in
     When the access management context is read
     Then the context organization is "org-a"
@@ -296,7 +360,7 @@ Feature: The access management context
     When the access management context is read
     # No token expired and none was reissued.
     Then the context does not list product "crm"
-    And the context lists exactly the products "chat, hr"
+    And the context lists exactly the products "chat, hr, tikito"
     # And the management surface agrees.
     When the groups of "crm" in "org-a" are listed
     Then the request is refused with HTTP 409
@@ -310,7 +374,7 @@ Feature: The access management context
     Given the organization administrator of "org-a" is signed in
     When the access management context is read
     Then the context lists product "crm"
-    And the context lists exactly the products "chat, crm, hr"
+    And the context lists exactly the products "chat, crm, hr, tikito"
     When the groups of "crm" in "org-a" are listed
     Then the request succeeds
 

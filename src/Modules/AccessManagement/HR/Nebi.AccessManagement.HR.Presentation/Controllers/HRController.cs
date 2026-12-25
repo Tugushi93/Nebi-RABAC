@@ -63,7 +63,7 @@ namespace Nebi.AccessManagement.HR.Presentation.Controllers;
 /// </para>
 /// </remarks>
 [ApiController]
-[Authorize]
+[Authorize(Policy = "AccessManagementSession")]
 [Route("api/access-management/hr")]
 [Tags("Access Management / HR")]
 public sealed class HRController : ControllerBase
@@ -77,7 +77,7 @@ public sealed class HRController : ControllerBase
     /// all, and the product is not input either.
     /// </remarks>
     private HrRequestContext Context(string organizationId)
-        => new(this.ActorId(), organizationId, this.CorrelationId());
+        => new(this.ActorId(), organizationId, this.CorrelationId(), this.AssertedOrganizationIds());
 
     #region Groups
 

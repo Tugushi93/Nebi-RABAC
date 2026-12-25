@@ -74,6 +74,18 @@ public interface IAccessConfigurationSnapshot
     AuthorizationBrand? FindBrand(string brandId);
 
     /// <summary>
+    /// True when the brand belongs to the organization, is active, and is enabled for the product
+    /// there. The engine asks this for every Brand target before any scope row is read.
+    /// </summary>
+    bool IsBrandAvailable(string organizationId, string productId, string brandId);
+
+    /// <summary>The identifiers of every brand currently available in one product of one organization, in a fixed order.</summary>
+    IReadOnlyList<string> GetAvailableBrandIds(string organizationId, string productId);
+
+    /// <summary>The employee records of one organization linked to one user: what <see cref="ScopeKind.Self"/> resolves to.</summary>
+    IReadOnlyList<AuthorizationEmployee> FindEmployeesOfUser(string userId, string organizationId);
+
+    /// <summary>
     /// True when the product is both globally active and enabled for this organization.
     /// </summary>
     /// <remarks>

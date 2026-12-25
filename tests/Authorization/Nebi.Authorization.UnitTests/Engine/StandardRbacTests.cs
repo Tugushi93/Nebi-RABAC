@@ -49,8 +49,8 @@ public class StandardRbacTests
     [Fact]
     public void A_group_holding_several_roles_grants_all_of_their_permissions()
     {
-        // HR Managers (A) holds both HR Manager and HR Brand Reporting.
-        var fromManagerRole = _engine.Decide(Ask("user-nino", "org-a", "hr", "hr.employee.list"));
+        // HR Managers (A) holds both HR Manager and HR Brand Reporting; profile.read is the unscoped key of the first.
+        var fromManagerRole = _engine.Decide(Ask("user-nino", "org-a", "hr", "hr.profile.read"));
         var fromBrandRole = _engine.Decide(
             Ask("user-nino", "org-a", "hr", "hr.brand-report.read", "Brand", "brand-a-1"));
 
@@ -92,7 +92,7 @@ public class StandardRbacTests
     public void A_permission_held_in_one_product_is_not_held_in_another()
     {
         // Giorgi has HR groups in org-a and no CRM groups at all.
-        var inHr = _engine.Decide(Ask("user-giorgi", "org-a", "hr", "hr.employee.list"));
+        var inHr = _engine.Decide(Ask("user-giorgi", "org-a", "hr", "hr.profile.read"));
         var inCrm = _engine.Decide(Ask("user-giorgi", "org-a", "crm", "crm.customer.list"));
 
         Assert.True(inHr.Allowed);

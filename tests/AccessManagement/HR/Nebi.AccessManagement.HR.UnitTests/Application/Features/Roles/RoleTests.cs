@@ -106,7 +106,7 @@ public class RoleTests
         Assert.True(result.Succeeded);
         Assert.Equal("Renamed", result.Value!.Name);
         Assert.Contains("hr.employee.list", result.Value.PermissionKeys);
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public class RoleTests
         Assert.Equal(OperationErrorCodes.Conflict, delete.ErrorCode);
 
         Assert.True(host.Handler<RemoveRolePermissionHandler>().Handle(context, "role-a-hr-manager", "hr.employee.list").Succeeded);
-        Assert.False(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.False(host.Holds("user-nino", "hr.employee.list").Allowed);
     }
 
     [Fact]
@@ -190,10 +190,10 @@ public class RoleTests
         var context = HrTestHost.Context();
 
         Assert.True(host.Handler<RemoveRolePermissionHandler>().Handle(context, "role-a-hr-manager", "hr.employee.list").Succeeded);
-        Assert.False(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.False(host.Holds("user-nino", "hr.employee.list").Allowed);
 
         Assert.True(host.Handler<AddRolePermissionHandler>().Handle(context, "role-a-hr-manager", "hr.employee.list").Succeeded);
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
     }
 
     // ---- organization-specific ownership --------------------------------------------------------

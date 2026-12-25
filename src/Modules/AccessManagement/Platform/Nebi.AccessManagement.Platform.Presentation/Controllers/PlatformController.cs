@@ -3,6 +3,15 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Audit;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Audit.GetPlatformAudit;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.CreateBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.GetBrands;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.RenameBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.Brands.SetBrandStatus;
+using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands;
+using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands.DisableProductBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands.EnableProductBrand;
+using Nebi.AccessManagement.Platform.Core.Application.Features.ProductBrands.GetProductBrands;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Context;
 using Nebi.AccessManagement.Platform.Core.Application.Features.Context.GetAccessManagementContext;
 using Nebi.AccessManagement.Platform.Core.Application.Features.OrganizationAdministrators;
@@ -50,7 +59,7 @@ namespace Nebi.AccessManagement.Platform.Presentation.Controllers;
 /// </para>
 /// </remarks>
 [ApiController]
-[Authorize]
+[Authorize(Policy = "AccessManagementSession")]
 [Tags("Access Management / Platform")]
 public sealed class PlatformController : ControllerBase
 {
@@ -190,6 +199,103 @@ public sealed class PlatformController : ControllerBase
         [FromRoute] string productId,
         [FromServices] DisableOrganizationProductHandler handler)
         => this.ToResult(handler.Handle(this.ActorId(), organizationId, productId, this.CorrelationId()));
+
+    #endregion
+
+    #region Brands
+
+    /// <summary>Lists the brands of an organization with their availability in each product.</summary>
+    [HttpGet("/api/platform/organizations/{organizationId}/brands", Name = "GetBrands")]
+    [ProducesResponseType<IReadOnlyList<BrandResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult GetBrands(
+        [FromRoute] string organizationId,
+        [FromServices] GetBrandsHandler handler)
+        => this.ToResult(handler.Handle(this.ActorId(), organizationId));
+
+    /// <summary>Creates a brand in an organization, optionally available in some of its products at once.</summary>
+    /// <remarks>A new brand is reached by nobody until an assignment's scope names it; explicit Brand rows never widen on their own.</remarks>
+    [HttpPost("/api/platform/organizations/{organizationId}/brands", Name = "CreateBrand")]
+    [ProducesResponseType<BrandResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public IActionResult CreateBrand(
+        [FromRoute] string organizationId,
+        [FromBody] CreateBrandCommand command,
+        [FromServices] CreateBrandHandler handler)
+        => this.ToCreated(
+            handler.Handle(this.ActorId(), organizationId, command, this.CorrelationId()),
+            "/api/platform/organizations/" + organizationId + "/brands");
+
+    /// <summary>Renames a brand. Scope rows name brands by identifier, so renaming changes no access.</summary>
+    [HttpPut("/api/platform/organizations/{organizationId}/brands/{brandId}", Name = "RenameBrand")]
+    [ProducesResponseType<BrandResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public IActionResult RenameBrand(
+        [FromRoute] string organizationId,
+        [FromRoute] string brandId,
+        [FromBody] RenameBrandCommand command,
+        [FromServices] RenameBrandHandler handler)
+        => this.ToResult(handler.Handle(this.ActorId(), organizationId, brandId, command, this.CorrelationId()));
+
+    /// <summary>Switches a brand off or on, platform-wide for its organization.</summary>
+    /// <remarks>
+    /// Disabling denies every decision on the brand at once in every product and revokes the
+    /// explicit Brand scope rows naming it; enabling again restores availability but not the
+    /// revoked rows, which an administrator reassigns deliberately.
+    /// </remarks>
+    [HttpPut("/api/platform/organizations/{organizationId}/brands/{brandId}/status", Name = "SetBrandStatus")]
+    [ProducesResponseType<BrandResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult SetBrandStatus(
+        [FromRoute] string organizationId,
+        [FromRoute] string brandId,
+        [FromBody] SetBrandStatusCommand command,
+        [FromServices] SetBrandStatusHandler handler)
+        => this.ToResult(handler.Handle(this.ActorId(), organizationId, brandId, command, this.CorrelationId()));
+
+    /// <summary>Every brand of the organization as one product sees it: available, switched off there, or never given.</summary>
+    [HttpGet("/api/platform/organizations/{organizationId}/products/{productId}/brands", Name = "GetProductBrands")]
+    [ProducesResponseType<IReadOnlyList<ProductBrandResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult GetProductBrands(
+        [FromRoute] string organizationId,
+        [FromRoute] string productId,
+        [FromServices] GetProductBrandsHandler handler)
+        => this.ToResult(handler.Handle(this.ActorId(), organizationId, productId));
+
+    /// <summary>Makes a brand available in one Scoped RBAC product of the organization.</summary>
+    [HttpPut("/api/platform/organizations/{organizationId}/products/{productId}/brands/{brandId}", Name = "EnableProductBrand")]
+    [ProducesResponseType<ProductBrandResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult EnableProductBrand(
+        [FromRoute] string organizationId,
+        [FromRoute] string productId,
+        [FromRoute] string brandId,
+        [FromServices] EnableProductBrandHandler handler)
+        => this.ToResult(handler.Handle(this.ActorId(), organizationId, productId, brandId, this.CorrelationId()));
+
+    /// <summary>Takes a brand away from one product: denies there at once, revokes the explicit rows naming it there, touches no other product.</summary>
+    [HttpDelete("/api/platform/organizations/{organizationId}/products/{productId}/brands/{brandId}", Name = "DisableProductBrand")]
+    [ProducesResponseType<ProductBrandResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public IActionResult DisableProductBrand(
+        [FromRoute] string organizationId,
+        [FromRoute] string productId,
+        [FromRoute] string brandId,
+        [FromServices] DisableProductBrandHandler handler)
+        => this.ToResult(handler.Handle(this.ActorId(), organizationId, productId, brandId, this.CorrelationId()));
 
     #endregion
 

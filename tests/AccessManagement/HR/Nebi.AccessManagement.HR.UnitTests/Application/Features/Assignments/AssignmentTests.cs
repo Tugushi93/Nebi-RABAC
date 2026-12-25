@@ -54,15 +54,16 @@ public class AssignmentTests
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(context, "grp-fresh", "user-bidzina").Succeeded);
         Assert.True(host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("First", "role-first", ["hr.employee.list"])).Succeeded);
         Assert.True(host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("Second", "role-second", ["hr.profile.read"])).Succeeded);
-        Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-fresh", new CreateAssignmentCommand("role-first")).Succeeded);
+        Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-fresh", new CreateAssignmentCommand("role-first", "assignment-first")).Succeeded);
+        host.Reach("assignment-first");
         Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-fresh", new CreateAssignmentCommand("role-second")).Succeeded);
-        Assert.True(host.Decide("user-bidzina", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-bidzina", "hr.employee.list").Allowed);
         Assert.True(host.Decide("user-bidzina", "hr.profile.read").Allowed);
 
         Assert.True(host.Handler<RemoveAssignmentHandler>().Handle(context, "grp-fresh", "role-second").Succeeded);
 
         Assert.False(host.Decide("user-bidzina", "hr.profile.read").Allowed);
-        Assert.True(host.Decide("user-bidzina", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-bidzina", "hr.employee.list").Allowed);
         Assert.Equal(["role-first"], host.Handler<GetGroupHandler>().Handle(context, "grp-fresh").Value!.RoleIds);
     }
 
@@ -73,7 +74,7 @@ public class AssignmentTests
 
         Assert.True(host.Handler<RemoveAssignmentHandler>().Handle(HrTestHost.Context(), "grp-a-hr-managers", "role-a-hr-manager").Succeeded);
 
-        var decision = host.Decide("user-nino", "hr.employee.list");
+        var decision = host.Holds("user-nino", "hr.employee.list");
         Assert.False(decision.Allowed);
         Assert.Equal(DecisionReasonCodes.NoGrant, decision.Reason);
         Assert.Null(host.Reader.GetCurrent().FindAssignment("assignment-a-hr-manager"));
@@ -165,13 +166,14 @@ public class AssignmentTests
 
         Assert.True(host.Handler<CreateGroupHandler>().Handle(context, new CreateGroupCommand("Others", "grp-others")).Succeeded);
         Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-others", new CreateAssignmentCommand("role-a-hr-manager", "assignment-others")).Succeeded);
+        host.Reach("assignment-others");
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(context, "grp-others", "user-bidzina").Succeeded);
 
         Assert.Contains("role-extra", host.Handler<GetGroupHandler>().Handle(context, "grp-a-hr-managers").Value!.RoleIds);
         Assert.Contains("role-a-hr-manager", host.Handler<GetGroupHandler>().Handle(context, "grp-a-hr-managers").Value!.RoleIds);
         Assert.True(host.Decide("user-nino", "hr.profile.read").Allowed);
 
-        var other = host.Decide("user-bidzina", "hr.employee.list");
+        var other = host.Holds("user-bidzina", "hr.employee.list");
         Assert.True(other.Allowed);
         Assert.Equal(["assignment-others"], other.Via);
     }
@@ -184,13 +186,14 @@ public class AssignmentTests
 
         Assert.True(host.Handler<CreateGroupHandler>().Handle(context, new CreateGroupCommand("Twice", "grp-twice")).Succeeded);
         Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-twice", new CreateAssignmentCommand("role-a-hr-manager", "assignment-twice")).Succeeded);
+        host.Reach("assignment-twice");
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(context, "grp-twice", "user-nino").Succeeded);
 
-        Assert.Equal(2, host.Decide("user-nino", "hr.employee.list").Via.Count);
+        Assert.Equal(2, host.Holds("user-nino", "hr.employee.list").Via.Count);
 
         Assert.True(host.Handler<RemoveAssignmentHandler>().Handle(context, "grp-a-hr-managers", "role-a-hr-manager").Succeeded);
 
-        var still = host.Decide("user-nino", "hr.employee.list");
+        var still = host.Holds("user-nino", "hr.employee.list");
         Assert.True(still.Allowed);
         Assert.Equal(["assignment-twice"], still.Via);
     }
@@ -207,7 +210,7 @@ public class AssignmentTests
 
         var assign = host.Handler<CreateAssignmentHandler>().Handle(context, "grp-mine", new CreateAssignmentCommand("role-a-hr-manager"));
         Assert.Equal(OperationErrorCodes.Forbidden, assign.ErrorCode);
-        Assert.False(host.Decide(HrTestHost.AccessManagerA, "hr.employee.list").Allowed);
+        Assert.False(host.Holds(HrTestHost.AccessManagerA, "hr.employee.list").Allowed);
     }
 
     [Fact]

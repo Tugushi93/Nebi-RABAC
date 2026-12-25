@@ -117,7 +117,7 @@ Feature: Assignment and effective-permission consistency
     When a gateway asks whether "user-nino" may "crm.customer.list" in "crm" of "org-a"
     Then access is allowed
     And the assignments considered were "assignment-a-crm-operator"
-    When a gateway asks whether "user-nino" may "hr.employee.list" in "hr" of "org-a"
+    When a gateway asks whether "user-nino" may "hr.profile.read" in "hr" of "org-a"
     Then access is allowed
     And the assignments considered were "assignment-a-hr-manager"
 

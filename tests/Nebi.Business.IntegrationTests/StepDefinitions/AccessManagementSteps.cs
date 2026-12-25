@@ -292,12 +292,12 @@ public sealed class AccessManagementSteps
 
     [When("the scope of assignment {string} is set to {string} {string} in {string}")]
     public Task WhenTheScopeIsSet(string assignment, string kind, string value, string organization)
-        => ConfigureScopeAsync(assignment, [Row(kind, value)], "hr", organization);
+        => ConfigureScopeAsync(assignment, [Row(kind, Value(value))], "hr", organization);
 
     [Given("the scope of assignment {string} is {string} {string} in {string}")]
     public async Task GivenTheScopeIs(string assignment, string kind, string value, string organization)
     {
-        await ConfigureScopeAsync(assignment, [Row(kind, value)], "hr", organization);
+        await ConfigureScopeAsync(assignment, [Row(kind, Value(value))], "hr", organization);
         EnsurePrecondition($"configuring scope {kind} '{value}' on assignment '{assignment}'");
     }
 
@@ -308,7 +308,7 @@ public sealed class AccessManagementSteps
     [When("the scope of assignment {string} is set to {string} {string} in {string} of {string}")]
     public Task WhenTheScopeIsSetInAProduct(
         string assignment, string kind, string value, string productId, string organization)
-        => ConfigureScopeAsync(assignment, [Row(kind, value)], productId, organization);
+        => ConfigureScopeAsync(assignment, [Row(kind, Value(value))], productId, organization);
 
     /// <summary>
     /// Several rows at once. The API replaces the whole set, so this is how a scenario expresses
@@ -324,6 +324,32 @@ public sealed class AccessManagementSteps
         await ConfigureScopeAsync(assignment, RowsOf(table), "hr", organization);
         EnsurePrecondition($"configuring {table.Rows.Count} scope row(s) on assignment '{assignment}'");
     }
+
+    [When("the scope of assignment {string} in {string} of {string} is set to:")]
+    public Task WhenTheScopeIsSetFromATableInAProduct(string assignment, string productId, string organization, DataTable table)
+        => ConfigureScopeAsync(assignment, RowsOf(table), productId, organization);
+
+    [Given("the scope of assignment {string} in {string} of {string} is:")]
+    public async Task GivenTheScopeIsFromATableInAProduct(string assignment, string productId, string organization, DataTable table)
+    {
+        await ConfigureScopeAsync(assignment, RowsOf(table), productId, organization);
+        EnsurePrecondition($"configuring {table.Rows.Count} scope row(s) on assignment '{assignment}' in {productId}");
+    }
+
+    [Given("the scope of assignment {string} is {string} {string} in {string} of {string}")]
+    public async Task GivenTheScopeIsInAProduct(string assignment, string kind, string value, string productId, string organization)
+    {
+        await ConfigureScopeAsync(assignment, [Row(kind, Value(value))], productId, organization);
+        EnsurePrecondition($"configuring scope {kind} '{value}' on assignment '{assignment}' in {productId}");
+    }
+
+    [When("the scope of assignment {string} in {string} of {string} is removed")]
+    public async Task WhenTheScopeIsRemovedInAProduct(string assignment, string productId, string organization)
+        => _state.LastResponse = await _state.Client.AccessAsync(
+            HttpMethod.Delete,
+            $"/scopes/{_state.Resolve(assignment)}",
+            _state.Token,
+            NebiClient.Context(productId, _state.Resolve(organization)));
 
     [When("the scope of assignment {string} in {string} is removed")]
     public async Task WhenTheScopeIsRemoved(string assignment, string organization)
@@ -597,10 +623,16 @@ public sealed class AccessManagementSteps
         _ => new { kind, value }
     };
 
-    private static IReadOnlyList<object> RowsOf(DataTable table)
+    /// <summary>A scope value that may be a label a previous step remembered, such as a brand the scenario created.</summary>
+    private string? Value(string? value)
+        => value is not null && (value.StartsWith('$') || value.StartsWith("the ", StringComparison.OrdinalIgnoreCase))
+            ? _state.Resolve(value)
+            : value;
+
+    private IReadOnlyList<object> RowsOf(DataTable table)
         => [.. table.Rows.Select(row => Row(
             row["Kind"],
-            table.Header.Contains("Value") ? row["Value"] : null))];
+            Value(table.Header.Contains("Value") ? row["Value"] : null)))];
 
     /// <summary>
     /// Fails the scenario when a <c>Given</c> did not actually build the world it describes.

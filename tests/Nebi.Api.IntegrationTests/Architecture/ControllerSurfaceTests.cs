@@ -29,7 +29,8 @@ public class ControllerSurfaceTests
         ["Platform"] = typeof(Nebi.AccessManagement.Platform.Presentation.DependencyInjection).Assembly,
         ["HR"] = typeof(Nebi.AccessManagement.HR.Presentation.DependencyInjection).Assembly,
         ["CRM"] = typeof(Nebi.AccessManagement.CRM.Presentation.DependencyInjection).Assembly,
-        ["Chat"] = typeof(Nebi.AccessManagement.Chat.Presentation.DependencyInjection).Assembly
+        ["Chat"] = typeof(Nebi.AccessManagement.Chat.Presentation.DependencyInjection).Assembly,
+        ["Tikito"] = typeof(Nebi.AccessManagement.Tikito.Presentation.DependencyInjection).Assembly
     };
 
     private static readonly IReadOnlyList<Type> Controllers =
@@ -44,7 +45,8 @@ public class ControllerSurfaceTests
     {
         { "HRController", "Nebi.AccessManagement.HR.Core" },
         { "CRMController", "Nebi.AccessManagement.CRM.Core" },
-        { "ChatController", "Nebi.AccessManagement.Chat.Core" }
+        { "ChatController", "Nebi.AccessManagement.Chat.Core" },
+        { "TikitoController", "Nebi.AccessManagement.Tikito.Core" }
     };
 
     // ---- one controller per Presentation library -------------------------------------------------
@@ -56,7 +58,7 @@ public class ControllerSurfaceTests
         // HRRolesController and so on is five files that have to agree about the same prefix,
         // the same actor resolution and the same error mapping.
         Assert.Equal(
-            ["CRMController", "ChatController", "HRController", "PlatformController"],
+            ["CRMController", "ChatController", "HRController", "PlatformController", "TikitoController"],
             Controllers.Select(type => type.Name));
 
         foreach (var (module, assembly) in PresentationAssemblies)
@@ -189,10 +191,12 @@ public class ControllerSurfaceTests
         Assert.DoesNotContain(Templates(type), template => template.Contains("scopes", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void The_HR_controller_exposes_the_three_scope_operations()
+    [Theory]
+    [InlineData("HRController")]
+    [InlineData("TikitoController")]
+    public void A_Scoped_RBAC_controller_exposes_the_three_scope_operations(string controller)
     {
-        var type = Controllers.Single(candidate => candidate.Name == "HRController");
+        var type = Controllers.Single(candidate => candidate.Name == controller);
 
         Assert.Equal(
             ["ConfigureAssignmentScope", "GetAssignmentScope", "RemoveAssignmentScope"],
@@ -327,15 +331,50 @@ public class ControllerSurfaceTests
     [Fact]
     public void Same_named_response_types_of_different_products_are_distinct_types()
     {
-        // GroupResponse exists three times, once per product Core. They are genuinely different
+        // GroupResponse exists four times, once per product Core. They are genuinely different
         // types, which is why the OpenAPI document needs a module-qualified schema id; this is the
         // fact that makes that necessary, asserted so it is not mistaken for duplication to remove.
-        var groupResponses = new[] { "Nebi.AccessManagement.HR.Core", "Nebi.AccessManagement.CRM.Core", "Nebi.AccessManagement.Chat.Core" }
+        var groupResponses = new[] { "Nebi.AccessManagement.HR.Core", "Nebi.AccessManagement.CRM.Core", "Nebi.AccessManagement.Chat.Core", "Nebi.AccessManagement.Tikito.Core" }
             .Select(module => Type.GetType($"{module}.Application.Features.Groups.GroupResponse, {module}"))
             .ToArray();
 
         Assert.All(groupResponses, type => Assert.NotNull(type));
-        Assert.Equal(3, groupResponses.Distinct().Count());
+        Assert.Equal(4, groupResponses.Distinct().Count());
+    }
+
+    [Fact]
+    public void The_Tikito_controller_offers_the_brands_HR_does_not_and_neither_changes_a_brand()
+    {
+        // Brands are platform-owned. Tikito reads which it may reach; nothing on a product
+        // controller creates, renames or switches a brand.
+        var tikito = Controllers.Single(candidate => candidate.Name == "TikitoController");
+        var hr = Controllers.Single(candidate => candidate.Name == "HRController");
+
+        Assert.Equal(["GET brands"], MethodsAndTemplates(tikito).Where(entry => entry.Contains("brands", StringComparison.Ordinal)));
+        Assert.DoesNotContain(MethodsAndTemplates(hr), entry => entry.Contains("brands", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_platform_controller_owns_brand_existence_and_availability()
+    {
+        var type = Controllers.Single(candidate => candidate.Name == "PlatformController");
+        var routes = MethodsAndTemplates(type).ToArray();
+
+        Assert.Contains("GET /api/platform/organizations/{organizationId}/brands", routes);
+        Assert.Contains("POST /api/platform/organizations/{organizationId}/brands", routes);
+        Assert.Contains("PUT /api/platform/organizations/{organizationId}/brands/{brandId}/status", routes);
+        Assert.Contains("PUT /api/platform/organizations/{organizationId}/products/{productId}/brands/{brandId}", routes);
+        Assert.Contains("DELETE /api/platform/organizations/{organizationId}/products/{productId}/brands/{brandId}", routes);
+    }
+
+    [Fact]
+    public void Every_controller_requires_an_administrative_session_not_merely_an_identity()
+    {
+        // A token issued for a business product identifies the same person, but it was issued for
+        // a gateway; the administrative API refuses it before any operation is considered.
+        Assert.All(
+            Controllers,
+            type => Assert.Equal("AccessManagementSession", type.GetCustomAttribute<AuthorizeAttribute>()!.Policy));
     }
 
     // ---- the platform keeps the routes a client already calls ------------------------------------

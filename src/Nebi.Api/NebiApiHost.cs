@@ -17,6 +17,9 @@ using Nebi.AccessManagement.Platform.Core;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
 using Nebi.AccessManagement.Platform.Infrastructure;
 using Nebi.AccessManagement.Platform.Presentation;
+using Nebi.AccessManagement.Tikito.Core;
+using Nebi.AccessManagement.Tikito.Infrastructure;
+using Nebi.AccessManagement.Tikito.Presentation;
 using Nebi.Api.Composition;
 using Nebi.Api.Authentication;
 using Nebi.Api.Development;
@@ -91,7 +94,7 @@ public static class NebiApiHost
         // project reference, rather than a change to shared logic.
         //
         // Each product is three registrations, one per assembly. They are separate
-        // implementations on purpose: HR, CRM and Chat are independently owned workflows that
+        // implementations on purpose: HR, CRM, Chat and Tikito are independently owned workflows that
         // happen to look alike today, and forcing them through one generic handler is what would
         // stop any one of them from changing, or being sold, on its own.
         builder.Services.AddHRCore();
@@ -105,6 +108,10 @@ public static class NebiApiHost
         builder.Services.AddChatCore();
         builder.Services.AddChatInfrastructure();
         builder.Services.AddChatPresentation();
+
+        builder.Services.AddTikitoCore();
+        builder.Services.AddTikitoInfrastructure();
+        builder.Services.AddTikitoPresentation();
 
         // What each product declares about itself, handed to the platform. The products do not
         // reference the platform; this is the one place that knows both.

@@ -42,6 +42,7 @@ public sealed class AccessConfigurationView
     private readonly FrozenDictionary<string, Assignment> _assignments;
     private readonly FrozenDictionary<string, Employee> _employees;
     private readonly FrozenDictionary<string, Brand> _brands;
+    private readonly FrozenDictionary<string, OrganizationProductBrand> _organizationProductBrands;
     private readonly FrozenDictionary<string, Department> _departments;
     private readonly FrozenDictionary<string, DirectoryGroup> _directoryGroups;
     private readonly FrozenSet<string> _directoryGroupMembers;
@@ -77,6 +78,11 @@ public sealed class AccessConfigurationView
         _assignments = Index(tables.Assignments, assignment => assignment.AssignmentId);
         _employees = Index(tables.Employees, employee => employee.EmployeeId);
         _brands = Index(tables.Brands, brand => brand.BrandId);
+
+        _organizationProductBrands = tables.OrganizationProductBrands.ToFrozenDictionary(
+            link => ProductBrandKey(link.OrganizationId, link.ProductId, link.BrandId),
+            link => link,
+            StringComparer.OrdinalIgnoreCase);
         _departments = Index(tables.Departments, department => department.DepartmentId);
         _directoryGroups = Index(tables.DirectoryGroups, group => group.DirectoryGroupId);
 
@@ -171,6 +177,35 @@ public sealed class AccessConfigurationView
     public Employee? FindEmployee(string? employeeId) => Get(_employees, employeeId);
 
     public Brand? FindBrand(string? brandId) => Get(_brands, brandId);
+
+    /// <summary>Every brand of one organization, active or not.</summary>
+    public IEnumerable<Brand> GetBrands(string organizationId)
+        => _brands.Values.Where(brand => Matches(brand.OrganizationId, organizationId));
+
+    /// <summary>The brand's availability row in one product of its organization, active or not.</summary>
+    public OrganizationProductBrand? FindOrganizationProductBrand(string? organizationId, string? productId, string? brandId)
+        => organizationId is not null && productId is not null && brandId is not null
+            ? _organizationProductBrands.GetValueOrDefault(ProductBrandKey(organizationId, productId, brandId))
+            : null;
+
+    /// <summary>Every availability row of one product in one organization.</summary>
+    public IEnumerable<OrganizationProductBrand> GetOrganizationProductBrands(string organizationId, string productId)
+        => _organizationProductBrands.Values.Where(link =>
+            Matches(link.OrganizationId, organizationId) && Matches(link.ProductId, productId));
+
+    /// <summary>
+    /// True when the brand belongs to the organization, is active, and is enabled for the product
+    /// there.
+    /// </summary>
+    /// <remarks>
+    /// Every half is required. The brand's own status is platform-wide; the availability row is
+    /// per product. The engine asks this for every Brand target, including one reached through
+    /// AllBrandsOfOrganization, which is a wildcard over available brands only.
+    /// </remarks>
+    public bool IsBrandAvailable(string? organizationId, string? productId, string? brandId)
+        => FindBrand(brandId) is { Status: EntityStatus.Active } brand &&
+           Matches(brand.OrganizationId, organizationId) &&
+           FindOrganizationProductBrand(organizationId, productId, brandId) is { Status: EntityStatus.Active };
 
     public Department? FindDepartment(string? departmentId) => Get(_departments, departmentId);
 
@@ -417,6 +452,9 @@ public sealed class AccessConfigurationView
         => left + '' + right;
 
     /// <summary>Same separator rule as <see cref="CompositeKey"/>, for the same reason.</summary>
+    private static string ProductBrandKey(string organizationId, string productId, string brandId)
+        => organizationId + '' + productId + '' + brandId;
+
     private static string DirectoryMemberKey(string directoryGroupId, string employeeId)
         => directoryGroupId + '' + employeeId;
 }

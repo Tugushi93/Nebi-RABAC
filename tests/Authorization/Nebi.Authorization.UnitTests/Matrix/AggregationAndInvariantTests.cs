@@ -26,7 +26,7 @@ public class AggregationAndInvariantTests
         Decisions.Ask(Manager, OrgA, Hr, EmployeeUpdate, "Person", Sales1),
         Decisions.Ask(Manager, OrgA, Hr, EmployeeRead, "Person", Finance1),
         Decisions.Ask(Manager, OrgA, Hr, EmployeeRead, "Person", Eng1),
-        Decisions.Ask(Manager, OrgA, Hr, EmployeeList),
+        Decisions.Ask(Manager, OrgA, Hr, ProfileRead),
         Decisions.Ask(Manager, OrgA, Hr, BrandReportRead, "Brand", BrandA1),
         Decisions.Ask(Manager, OrgA, Hr, BrandReportRead, "Brand", BrandA2),
         Decisions.Ask(Manager, OrgA, Hr, EmployeeUpdate, "Person", FinanceB),
@@ -53,15 +53,10 @@ public class AggregationAndInvariantTests
         })];
 
     /// <summary>
-    /// The same verdict and the same reason for every question, and the same provenance wherever
-    /// provenance is a set.
+    /// The same verdict, the same reason and the same provenance for every question. A scoped
+    /// Allow names every assignment that reached the target, in one fixed order, so provenance is
+    /// a set the configuration determines and never depends on the order rows were listed in.
     /// </summary>
-    /// <remarks>
-    /// A scoped Allow names the one assignment that reached the target; when two could have, the
-    /// engine names the first it enumerated. That is diagnostic detail, and it is the one place
-    /// where row order is visible. It is held to the weaker rule here — exactly one assignment,
-    /// and one that genuinely carries the permission — and reported as such.
-    /// </remarks>
     private static void AssertSameOutcomes(IAuthorizationDecisionService expected, IAuthorizationDecisionService actual)
     {
         var left = Outcomes(expected);
@@ -71,17 +66,7 @@ public class AggregationAndInvariantTests
         {
             Assert.Equal(left[index].Allowed, right[index].Allowed);
             Assert.Equal(left[index].Reason, right[index].Reason);
-
-            if (!right[index].Allowed || Questions[index].TargetId is null)
-            {
-                Assert.Equal(left[index].Via, right[index].Via);
-            }
-            else
-            {
-                var named = Assert.Single(right[index].Via);
-                Assert.Contains(named, Carrying(actual, Questions[index]));
-                Assert.Contains(named, Carrying(expected, Questions[index]));
-            }
+            Assert.Equal(left[index].Via, right[index].Via);
         }
     }
 
@@ -108,9 +93,8 @@ public class AggregationAndInvariantTests
         // against each other alone.
         var outcomes = Outcomes(Rich().Engine());
 
-        // Two assignments reach Finance1; a scoped Allow names the one that reached first.
-        Assert.True(outcomes[0].Allowed);
-        Assert.Contains(Assert.Single(outcomes[0].Via), new[] { "asg-manager-finance", "asg-update-finance" });
+        // Two assignments reach Finance1 and both are named, in one fixed order.
+        Expect(outcomes[0], true, DecisionReasonCodes.Allowed, "asg-manager-finance", "asg-update-finance");
         Expect(outcomes[1], true, DecisionReasonCodes.Allowed, "asg-update-finance");
         Expect(outcomes[2], false, DecisionReasonCodes.TargetOutsideScope, "asg-manager-finance", "asg-update-finance");
         Assert.True(outcomes[3].Allowed);
@@ -178,13 +162,12 @@ public class AggregationAndInvariantTests
             Assert.Equal(before[index].Allowed, after[index].Allowed);
             Assert.Equal(before[index].Reason, after[index].Reason);
 
-            if (after[index].Allowed && Questions[index].TargetId is not null)
+            Assert.Subset(after[index].Via.ToHashSet(), before[index].Via.ToHashSet());
+
+            // The duplicate reaches wherever the original reaches, and is named beside it.
+            if (after[index].Allowed && Questions[index].TargetId is not null && before[index].Via.Contains("asg-update-finance"))
             {
-                Assert.Contains(Assert.Single(after[index].Via), Carrying(duplicated, Questions[index]));
-            }
-            else
-            {
-                Assert.Subset(after[index].Via.ToHashSet(), before[index].Via.ToHashSet());
+                Assert.Contains("asg-update-finance-again", after[index].Via);
             }
         }
     }
@@ -343,7 +326,7 @@ public class AggregationAndInvariantTests
     [Fact]
     public void An_unscoped_allow_names_every_assignment_carrying_the_permission_and_no_other()
     {
-        var result = Rich().Engine().Decide(Manager, OrgA, Hr, EmployeeList);
+        var result = Rich().Engine().Decide(Manager, OrgA, Hr, ProfileRead);
 
         Assert.True(result.Allowed);
         Assert.Equal(["asg-manager-finance"], result.Via);
@@ -357,7 +340,7 @@ public class AggregationAndInvariantTests
         var outside = engine.Person(Manager, OrgA, Hr, EmployeeUpdate, Sales1);
         Assert.Equal(["asg-manager-finance", "asg-update-finance"], outside.Via.OrderBy(id => id, StringComparer.Ordinal));
 
-        var noGrant = engine.Decide(Manager, OrgA, Hr, "hr.profile.read");
+        var noGrant = engine.Decide(Manager, OrgA, Hr, "hr.nothing.at.all");
         Assert.Equal(DecisionReasonCodes.UnknownPermission, noGrant.Reason);
         Assert.Empty(noGrant.Via);
 

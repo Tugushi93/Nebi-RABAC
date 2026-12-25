@@ -54,18 +54,19 @@ public class PermissionTests
         Assert.True(host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("Bare", "role-bare")).Succeeded);
         Assert.True(host.Handler<CreateGroupHandler>().Handle(context, new CreateGroupCommand("Bare", "grp-bare")).Succeeded);
         Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-bare", new CreateAssignmentCommand("role-bare", "assignment-bare")).Succeeded);
+        host.Reach("assignment-bare");
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(context, "grp-bare", "user-bidzina").Succeeded);
 
         // A role with no keys grants nothing, however many groups hold it.
-        Assert.Equal(DecisionReasonCodes.NoGrant, host.Decide("user-bidzina", "hr.employee.list").Reason);
+        Assert.Equal(DecisionReasonCodes.NoGrant, host.Holds("user-bidzina", "hr.employee.list").Reason);
 
         Assert.True(host.Handler<AddRolePermissionHandler>().Handle(context, "role-bare", "hr.employee.list").Succeeded);
-        var granted = host.Decide("user-bidzina", "hr.employee.list");
+        var granted = host.Holds("user-bidzina", "hr.employee.list");
         Assert.True(granted.Allowed);
         Assert.Equal(["assignment-bare"], granted.Via);
 
         Assert.True(host.Handler<RemoveRolePermissionHandler>().Handle(context, "role-bare", "hr.employee.list").Succeeded);
-        Assert.False(host.Decide("user-bidzina", "hr.employee.list").Allowed);
+        Assert.False(host.Holds("user-bidzina", "hr.employee.list").Allowed);
     }
 
     [Fact]
@@ -113,21 +114,22 @@ public class PermissionTests
         Assert.True(host.Handler<CreateRoleHandler>().Handle(context, new CreateRoleCommand("Backup", "role-backup", ["hr.employee.list"])).Succeeded);
         Assert.True(host.Handler<CreateGroupHandler>().Handle(context, new CreateGroupCommand("Backup", "grp-backup")).Succeeded);
         Assert.True(host.Handler<CreateAssignmentHandler>().Handle(context, "grp-backup", new CreateAssignmentCommand("role-backup", "assignment-backup")).Succeeded);
+        host.Reach("assignment-backup");
         Assert.True(host.Handler<AddGroupMemberHandler>().Handle(context, "grp-backup", "user-nino").Succeeded);
 
-        var both = host.Decide("user-nino", "hr.employee.list");
+        var both = host.Holds("user-nino", "hr.employee.list");
         Assert.True(both.Allowed);
         Assert.Equal(["assignment-a-hr-manager", "assignment-backup"], both.Via.OrderBy(id => id, StringComparer.Ordinal));
 
         // Revoked from the seeded role: still held through the backup.
         Assert.True(host.Handler<RemoveRolePermissionHandler>().Handle(context, "role-a-hr-manager", "hr.employee.list").Succeeded);
-        var one = host.Decide("user-nino", "hr.employee.list");
+        var one = host.Holds("user-nino", "hr.employee.list");
         Assert.True(one.Allowed);
         Assert.Equal(["assignment-backup"], one.Via);
 
         // Revoked from the final one: gone.
         Assert.True(host.Handler<RemoveRolePermissionHandler>().Handle(context, "role-backup", "hr.employee.list").Succeeded);
-        Assert.False(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.False(host.Holds("user-nino", "hr.employee.list").Allowed);
     }
 
     // ---- configured versus effective -----------------------------------------------------------
@@ -166,7 +168,7 @@ public class PermissionTests
         Assert.Contains("hr.employee.list", access.ConfiguredPermissions);
         Assert.Empty(access.EffectivePermissions);
         Assert.All(access.IneffectivePermissions, permission => Assert.Equal(DecisionReasonCodes.UserDisabled, permission.Reason));
-        Assert.Equal(DecisionReasonCodes.UserDisabled, host.Decide("user-ana", "hr.employee.list").Reason);
+        Assert.Equal(DecisionReasonCodes.UserDisabled, host.Holds("user-ana", "hr.employee.list").Reason);
     }
 
     [Fact]
@@ -204,7 +206,7 @@ public class PermissionTests
         Assert.Equal(DecisionReasonCodes.ProductInactive, access.Reason);
         Assert.Contains("hr.employee.list", access.ConfiguredPermissions);
         Assert.Empty(access.EffectivePermissions);
-        Assert.Equal(DecisionReasonCodes.ProductInactive, host.Decide("user-nino", "hr.employee.list").Reason);
+        Assert.Equal(DecisionReasonCodes.ProductInactive, host.Holds("user-nino", "hr.employee.list").Reason);
     }
 
     [Fact]
@@ -235,7 +237,7 @@ public class PermissionTests
         Assert.DoesNotContain("hr.employee.list", access.EffectivePermissions);
         Assert.Contains(access.IneffectivePermissions, permission =>
             permission.PermissionKey == "hr.employee.list" && permission.Reason == DecisionReasonCodes.UnknownPermission);
-        Assert.Equal(DecisionReasonCodes.UnknownPermission, host.Decide("user-nino", "hr.employee.list").Reason);
+        Assert.Equal(DecisionReasonCodes.UnknownPermission, host.Holds("user-nino", "hr.employee.list").Reason);
     }
 
     [Fact]

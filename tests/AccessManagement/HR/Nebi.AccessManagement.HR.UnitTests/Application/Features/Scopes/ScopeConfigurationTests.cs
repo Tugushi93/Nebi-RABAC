@@ -77,10 +77,11 @@ public class ScopeConfigurationTests
 
         Assert.True(host.Handler<RemoveAssignmentScopeHandler>().Handle(HrTestHost.Context(), Manager).Succeeded);
 
-        // A scope-bearing permission with no row reaches nothing. Non-scoped permissions of the
-        // same role still work, because they never consulted scope.
+        // A scope-bearing permission with no row reaches nothing, per target and per collection.
+        // The one non-scoped permission of the role still works, because it never consulted scope.
         Assert.Equal(DecisionReasonCodes.NoScopeRow, host.Decide("user-nino", "hr.employee.update", target: "emp-a-finance-1").Reason);
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.Equal(DecisionReasonCodes.NoScopeRow, host.Holds("user-nino", "hr.employee.list").Reason);
+        Assert.True(host.Decide("user-nino", "hr.profile.read").Allowed);
         Assert.Empty(host.Handler<GetAssignmentScopeHandler>().Handle(HrTestHost.Context(), Manager).Value!.Scopes);
     }
 
@@ -110,7 +111,10 @@ public class ScopeConfigurationTests
         Assert.Equal("allowed", access.Reason);
         Assert.Contains("hr.employee.update", access.ConfiguredPermissions);
         Assert.DoesNotContain("hr.employee.update", access.EffectivePermissions);
-        Assert.Contains("hr.employee.list", access.EffectivePermissions);
+        Assert.Contains("hr.profile.read", access.EffectivePermissions);
+        // The listing is a collection permission over the Person dimension: without a reach it is
+        // configured and not effective, exactly like the per-employee keys.
+        Assert.DoesNotContain("hr.employee.list", access.EffectivePermissions);
         Assert.Contains(access.IneffectivePermissions, permission =>
             permission.PermissionKey == "hr.employee.update" && permission.Reason == DecisionReasonCodes.NoScopeRow);
         Assert.Empty(Assert.Single(access.Assignments).Scopes);

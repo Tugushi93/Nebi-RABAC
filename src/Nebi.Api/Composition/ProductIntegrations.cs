@@ -11,6 +11,10 @@ using Nebi.AccessManagement.HR.Core.Domain.Catalog;
 using Nebi.AccessManagement.HR.Infrastructure.Integrations;
 using Nebi.AccessManagement.HR.Infrastructure.Seed;
 using Nebi.AccessManagement.Platform.Core.Application.Integrations;
+using Nebi.AccessManagement.Tikito.Core.Domain;
+using Nebi.AccessManagement.Tikito.Core.Domain.Catalog;
+using Nebi.AccessManagement.Tikito.Infrastructure.Integrations;
+using Nebi.AccessManagement.Tikito.Infrastructure.Seed;
 
 namespace Nebi.Api.Composition;
 
@@ -68,7 +72,26 @@ internal static class ProductIntegrations
                 template.TemplateRoleId, template.Name, template.PermissionKeys))));
         services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(ChatSeedData.Tables));
 
+        // Tikito: Scoped RBAC over the Brand dimension, so it declares a reach of its own — brands
+        // named one by one, or every brand of the organization.
+        services.AddSingleton<IProductScopeIntegration>(new TikitoScopeIntegrationAdapter(new TikitoScopeIntegration()));
+        services.AddSingleton<IProductCatalogContribution>(new Catalogue(
+            TikitoProduct.Id,
+            TikitoPermissionCatalog.All.Select(permission => new ProductPermissionDefinition(
+                permission.PermissionKey, permission.TargetDimension, permission.Status)),
+            TikitoDefaultRoleTemplates.All.Select(template => new ProductRoleTemplateDefinition(
+                template.TemplateRoleId, template.Name, template.PermissionKeys))));
+        services.AddSingleton<IAccessConfigurationSeedContribution>(new Seed(TikitoSeedData.Tables));
+
         return services;
+    }
+
+    /// <summary>Tikito's declared reach, as the platform's scope integration.</summary>
+    private sealed class TikitoScopeIntegrationAdapter(TikitoScopeIntegration declaration) : IProductScopeIntegration
+    {
+        public string ProductId => declaration.ProductId;
+
+        public IReadOnlySet<ScopeKind> SupportedScopeKinds => declaration.SupportedScopeKinds;
     }
 
     /// <summary>HR's declared reach, as the platform's scope integration.</summary>

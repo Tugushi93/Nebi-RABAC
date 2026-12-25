@@ -117,20 +117,27 @@ Feature: The scope kind matrix
       | Brand                   | brand-a-1       | user-bidzina | hr.brand-report.read | Brand     | brand-a-1       |
       | AllBrandsOfOrganization | -               | user-bidzina | hr.brand-report.read | Brand     | brand-a-2       |
 
-  Scenario: A permission that declares no dimension ignores the scope entirely
-    # hr.employee.list has no dimension. A reach configured for the other permissions on the same
-    # assignment neither helps nor hinders it.
-    Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.employee.list, hr.employee.update" as "$role"
+  Scenario: A permission that declares no dimension ignores the scope entirely, and a collection permission follows it
+    # hr.profile.read has no dimension: a reach configured on the same assignment neither helps nor
+    # hinders it. hr.employee.list is a collection permission over people: it follows the reach
+    # exactly as hr.employee.update does, and loses it with it.
+    Given a custom role "Scoped" exists in "hr" of "org-a" with permissions "hr.profile.read, hr.employee.list, hr.employee.update" as "$role"
     And a group "Scoped" exists in "hr" of "org-a" as "$group"
     And role "$role" is assigned to group "$group" in "hr" of "org-a" as "$assignment"
     And "user-bidzina" is a member of group "$group" in "hr" of "org-a"
     And the scope of assignment "$assignment" is "Person" "emp-a-finance-1" in "org-a"
-    When a gateway asks whether "user-bidzina" may "hr.employee.list" in "hr" of "org-a"
+    When a gateway asks whether "user-bidzina" may "hr.profile.read" in "hr" of "org-a"
     Then access is allowed
     And access is granted through assignment "$assignment"
+    When a product service resolves the scope of "user-bidzina" for "hr.employee.list" in "hr" of "org-a"
+    Then the scope is restricted
+    And the scope lists exactly the persons "emp-a-finance-1"
     When the scope of assignment "$assignment" in "org-a" is removed
-    And a gateway asks whether "user-bidzina" may "hr.employee.list" in "hr" of "org-a"
+    And a gateway asks whether "user-bidzina" may "hr.profile.read" in "hr" of "org-a"
     Then access is allowed
+    When a product service resolves the scope of "user-bidzina" for "hr.employee.list" in "hr" of "org-a"
+    Then the scope is denied
+    And the scope reason is "no_scope_row"
     When a gateway asks whether "user-bidzina" may "hr.employee.update" on "Person" "emp-a-finance-1" in "hr" of "org-a"
     Then access is denied
     And the reason is "no_scope_row"

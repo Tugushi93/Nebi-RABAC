@@ -149,10 +149,10 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
         Assert.False(refused.Allowed);
         Assert.Equal("no_scope_row", refused.Reason);
 
-        // A non-scoped permission of the same role is unaffected: it never consulted scope.
-        var list = await _environment.DecideAsync("user-nino", "org-a", "hr", "hr.employee.list");
+        // The one non-scoped permission of the same role is unaffected: it never consulted scope.
+        var profile = await _environment.DecideAsync("user-nino", "org-a", "hr", "hr.profile.read");
 
-        Assert.True(list.Allowed);
+        Assert.True(profile.Allowed);
     }
 
     // ---- Scenario D: organization isolation -----------------------------------------------------------
@@ -162,11 +162,11 @@ public class AccessLifecycleScenarioTests : IAsyncLifetime
     {
         // Giorgi belongs to both organizations and has HR groups only in org-a. The organization
         // is part of the question, so the same user and permission answer differently.
-        var inOrgA = await _environment.DecideAsync("user-giorgi", "org-a", "hr", "hr.employee.list");
+        var inOrgA = await _environment.DecideAsync("user-giorgi", "org-a", "hr", "hr.profile.read");
 
         Assert.True(inOrgA.Allowed);
 
-        var inOrgB = await _environment.DecideAsync("user-giorgi", "org-b", "hr", "hr.employee.list");
+        var inOrgB = await _environment.DecideAsync("user-giorgi", "org-b", "hr", "hr.profile.read");
 
         Assert.False(inOrgB.Allowed);
         Assert.Equal("no_grant", inOrgB.Reason);

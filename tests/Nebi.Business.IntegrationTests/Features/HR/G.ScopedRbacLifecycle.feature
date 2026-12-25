@@ -144,9 +144,21 @@ Feature: HR scoped RBAC lifecycle
     And the reason is "target_missing"
 
   Scenario: A permission with no scope dimension needs no target at all
-    When a gateway asks whether "user-nino" may "hr.employee.list" in "hr" of "org-a"
+    When a gateway asks whether "user-nino" may "hr.profile.read" in "hr" of "org-a"
     Then access is allowed
     And access is granted through assignment "assignment-a-hr-manager"
+
+  Scenario: A collection permission asked as a decision needs a target, and asked as a collection answers with the reach
+    # hr.employee.list is a Person-dimension permission. Per record it is decided like any other;
+    # as a collection it is resolved into the reach the listing filters by.
+    When a gateway asks whether "user-nino" may "hr.employee.list" in "hr" of "org-a"
+    Then access is denied
+    And the reason is "target_missing"
+    When a gateway asks whether "user-nino" may "hr.employee.list" on "Person" "emp-a-finance-1" in "hr" of "org-a"
+    Then access is allowed
+    When a product service resolves the scope of "user-nino" for "hr.employee.list" in "hr" of "org-a"
+    Then the scope is restricted
+    And the scope lists exactly the directory groups "dg-a-finance"
 
   Scenario: Scope cannot be configured on a product that evaluates none
     Given the organization administrator of "org-a" is signed in

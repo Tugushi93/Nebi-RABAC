@@ -46,7 +46,17 @@ internal static class ScopeEvaluator
             return AuthorizationDecisionResult.Deny(DecisionReasonCodes.TargetOutsideScope, Ids(carryingAssignments));
         }
 
+        // A brand is a target only while it is available: active itself, and enabled for this
+        // product in this organization. A disabled brand, or one the product was never given, is
+        // unreachable through every row — AllBrandsOfOrganization included, because that row is
+        // a wildcard over the brands the organization currently has in this product.
+        if (target.Brand is { } brand && !snapshot.IsBrandAvailable(input.OrganizationId, input.ProductId, brand.BrandId))
+        {
+            return AuthorizationDecisionResult.Deny(DecisionReasonCodes.TargetUnavailable, Ids(carryingAssignments));
+        }
+
         var consideredRows = 0;
+        var reaching = new SortedSet<string>(StringComparer.Ordinal);
 
         foreach (var assignment in carryingAssignments)
         {
@@ -61,9 +71,17 @@ internal static class ScopeEvaluator
 
                 if (Reaches(snapshot, scope, assignment, target, input))
                 {
-                    return AuthorizationDecisionResult.Allow(assignment.AssignmentId);
+                    // Every assignment that reaches is named, in one fixed order, so the
+                    // provenance of an Allow never depends on the order rows were configured in.
+                    reaching.Add(assignment.AssignmentId);
+                    break;
                 }
             }
+        }
+
+        if (reaching.Count > 0)
+        {
+            return AuthorizationDecisionResult.Allow([.. reaching]);
         }
 
         // The permission is held but no reach was ever configured for it, which is a different
@@ -169,8 +187,9 @@ internal static class ScopeEvaluator
         _ => true
     };
 
+    /// <summary>The assignment identifiers in one fixed order, so provenance never depends on configuration order.</summary>
     internal static string[] Ids(IReadOnlyList<AuthorizationAssignment> assignments)
-        => [.. assignments.Select(assignment => assignment.AssignmentId)];
+        => [.. assignments.Select(assignment => assignment.AssignmentId).OrderBy(id => id, StringComparer.Ordinal)];
 
     internal static bool Matches(string? left, string? right)
         => left is not null && right is not null && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

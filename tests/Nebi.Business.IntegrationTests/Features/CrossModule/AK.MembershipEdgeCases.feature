@@ -72,13 +72,13 @@ Feature: Organization membership edge cases
     # a different product, so the two cannot be confused for one another.
     Given the organization administrator of "org-b" is signed in
     And "user-giorgi" is a member of group "grp-b-crm-admins" in "crm" of "org-b"
-    When a gateway asks whether "user-giorgi" may "hr.employee.list" in "hr" of "org-a"
+    When a gateway asks whether "user-giorgi" may "hr.profile.read" in "hr" of "org-a"
     Then access is allowed
     When a gateway asks whether "user-giorgi" may "crm.customer.create" in "crm" of "org-b"
     Then access is allowed
 
     When the membership of "user-giorgi" in "org-a" is disabled
-    And a gateway asks whether "user-giorgi" may "hr.employee.list" in "hr" of "org-a"
+    And a gateway asks whether "user-giorgi" may "hr.profile.read" in "hr" of "org-a"
     Then access is denied
     And the reason is "organization_not_a_member"
     When a gateway asks whether "user-giorgi" may "crm.customer.create" in "crm" of "org-b"

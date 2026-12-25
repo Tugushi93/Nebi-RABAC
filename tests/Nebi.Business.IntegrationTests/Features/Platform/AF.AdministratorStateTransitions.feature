@@ -46,9 +46,16 @@ Feature: Disabling and reactivating an administrator
     When the administrators of organization "org-a" are listed
     Then the request succeeds
     And the administrators of the organization include "user-keti"
-    # The authority is held through an ordinary group and assignment, which are still there.
-    When group "grp-a-access-managers" is read in "access" of "org-a"
-    Then the group has members "user-keti"
+    # The authority is held through an ordinary group and assignment, which are still there: the
+    # engine refuses the account, not the configuration, and says so.
+    When a gateway asks whether "user-keti" may "access.group.manage" in "access" of "org-a"
+    Then access is denied
+    And the reason is "user_disabled"
+    # Switching the account back on is all it takes; nobody appoints her again.
+    When the account of "user-keti" is reactivated
+    Given "user-keti" is signed in
+    When a group "Back at work" is created in "crm" of "org-a"
+    Then the request answers HTTP 201
 
   Scenario: Reactivating the account restores the administrative authority
     Given the organization administrator of "org-a" is signed in
@@ -113,6 +120,8 @@ Feature: Disabling and reactivating an administrator
     Then the administrators of the organization do not include "user-tamar"
 
   Scenario: Reactivating the Platform Administrator restores platform authority
+    # The session is opened first and never reissued: the account state alone decides.
+    Given the Platform Administrator is signed in
     When the account of "user-platform" is disabled
     Given "user-platform" is signed in
     When an organization named "While disabled" is created

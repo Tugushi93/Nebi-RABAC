@@ -122,6 +122,24 @@ internal sealed class AccessManagementReadAdapter : IAccessConfigurationReadPort
                 ? new AuthorizationBrand(brand.BrandId, brand.OrganizationId)
                 : null;
 
+        public bool IsBrandAvailable(string organizationId, string productId, string brandId)
+            => _view.IsBrandAvailable(organizationId, productId, brandId);
+
+        public IReadOnlyList<string> GetAvailableBrandIds(string organizationId, string productId)
+            => [.. _view.GetBrands(organizationId)
+                .Where(brand => _view.IsBrandAvailable(organizationId, productId, brand.BrandId))
+                .Select(brand => brand.BrandId)
+                .OrderBy(brandId => brandId, StringComparer.Ordinal)];
+
+        public IReadOnlyList<AuthorizationEmployee> FindEmployeesOfUser(string userId, string organizationId)
+            => [.. _view.Employees
+                .Where(employee =>
+                    employee.UserId is not null &&
+                    string.Equals(employee.UserId, userId, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(employee.OrganizationId, organizationId, StringComparison.OrdinalIgnoreCase))
+                .Select(employee => new AuthorizationEmployee(employee.EmployeeId, employee.OrganizationId, employee.UserId))
+                .OrderBy(employee => employee.EmployeeId, StringComparer.Ordinal)];
+
         private static AuthorizationAssignment MapAssignment(AssignmentView assignment) => new(
             assignment.AssignmentId,
             assignment.GroupId,

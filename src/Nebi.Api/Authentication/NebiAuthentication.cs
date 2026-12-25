@@ -96,8 +96,15 @@ public static class NebiAuthentication
             });
 
         // Authenticated is not administrator. Every Access Management endpoint additionally
-        // checks an access.* permission inside its use case; this only requires an identity.
-        services.AddAuthorization();
+        // checks an access.* permission inside its use case. What is required here is an
+        // identity, and that the session was opened for the administrative application: a token
+        // issued for a business product identifies the same person but was issued for a gateway,
+        // and presenting it to the administrative API is refused before any operation is looked at.
+        services.AddAuthorization(options => options.AddPolicy(
+            AccessManagementSession.PolicyName,
+            policy => policy
+                .RequireAuthenticatedUser()
+                .RequireClaim(AccessManagementSession.ProductClaim, AccessManagementSession.ProductId)));
 
         return services;
     }

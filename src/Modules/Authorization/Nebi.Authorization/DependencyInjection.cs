@@ -5,6 +5,7 @@ using Nebi.Authorization.Common;
 using Nebi.Authorization.Configuration;
 using Nebi.Authorization.Features.Decide;
 using Nebi.Authorization.Features.GetEffectivePermissions;
+using Nebi.Authorization.Features.ResolveScope;
 
 namespace Nebi.Authorization;
 
@@ -12,9 +13,9 @@ namespace Nebi.Authorization;
 /// Everything the module publishes to a host: what to register, and what to map.
 /// </summary>
 /// <remarks>
-/// The module is now a decision service and nothing else. It answers
-/// <c>POST /authz/decide</c>; it does not route, forward, or inspect a product request. Each
-/// product runs its own gateway and calls this over HTTP.
+/// The module is a decision service and nothing else. It answers <c>POST /authz/decide</c> for
+/// one target and <c>POST /authz/resolve-scope</c> for a collection; it does not route, forward,
+/// or inspect a product request. Each product runs its own gateway and calls this over HTTP.
 /// </remarks>
 public static class DependencyInjection
 {
@@ -27,6 +28,7 @@ public static class DependencyInjection
 
         services.AddScoped<DecideHandler>();
         services.AddScoped<GetEffectivePermissionsHandler>();
+        services.AddScoped<ResolveScopeHandler>();
         services.AddScoped<IAuthorizationDecisionService, AuthorizationDecisionService>();
 
         return services;
@@ -73,15 +75,22 @@ internal sealed class AuthorizationDecisionService : IAuthorizationDecisionServi
 {
     private readonly DecideHandler _decide;
     private readonly GetEffectivePermissionsHandler _effectivePermissions;
+    private readonly ResolveScopeHandler _resolveScope;
 
-    public AuthorizationDecisionService(DecideHandler decide, GetEffectivePermissionsHandler effectivePermissions)
+    public AuthorizationDecisionService(
+        DecideHandler decide,
+        GetEffectivePermissionsHandler effectivePermissions,
+        ResolveScopeHandler resolveScope)
     {
         _decide = decide;
         _effectivePermissions = effectivePermissions;
+        _resolveScope = resolveScope;
     }
 
     public AuthorizationDecisionResult Decide(AuthorizationDecisionInput input) => _decide.Handle(input);
 
     public EffectivePermissionsResult GetEffectivePermissions(EffectivePermissionsInput input)
         => _effectivePermissions.Handle(input);
+
+    public ScopeResolutionResult ResolveScope(ScopeResolutionInput input) => _resolveScope.Handle(input);
 }

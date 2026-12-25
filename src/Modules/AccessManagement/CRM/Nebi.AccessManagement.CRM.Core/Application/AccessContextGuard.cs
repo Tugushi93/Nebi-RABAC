@@ -1,6 +1,7 @@
 using Nebi.AccessManagement.Core.Application;
 using Nebi.AccessManagement.Core.Domain.Entities;
 using Nebi.AccessManagement.Core.Domain.Ports;
+using Nebi.AccessManagement.Core.Domain.Services;
 using Nebi.AccessManagement.Core.PublicContracts;
 using Nebi.AccessManagement.CRM.Core.Application.Abstractions;
 
@@ -69,6 +70,17 @@ public sealed class AccessContextGuard
         if (view.IsPlatformAdministrator(context.ActorId))
         {
             return OperationResult<AccessConfigurationView>.Success(view);
+        }
+
+        // The session was opened in one organization. Acting in another needs a session opened
+        // there: the token says where the identity selected to act, and the configuration says
+        // whether that is still true. Both are checked; neither is enough alone.
+        if (context.AssertedOrganizationIds is { } asserted &&
+            !asserted.Any(id => Identifiers.Same(id, context.OrganizationId)))
+        {
+            return OperationResult<AccessConfigurationView>.Forbidden(
+                $"The session was not opened in organization {context.OrganizationId}. " +
+                "Request a token for that organization.");
         }
 
         if (product.Status != EntityStatus.Active)

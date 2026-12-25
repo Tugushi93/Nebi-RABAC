@@ -10,7 +10,7 @@ using ScopeKind = Nebi.AccessManagement.Core.Domain.Entities.ScopeKind;
 namespace Nebi.Api.IntegrationTests.Architecture;
 
 /// <summary>
-/// The lines between the twelve libraries, checked rather than described.
+/// The lines between the fifteen libraries, checked rather than described.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -33,8 +33,8 @@ public class ProjectBoundaryTests
 
     private static readonly ProjectGraph Graph = ProjectGraph.Load();
 
-    private static readonly string[] Modules = ["Platform", "HR", "CRM", "Chat"];
-    private static readonly string[] ProductModules = ["HR", "CRM", "Chat"];
+    private static readonly string[] Modules = ["Platform", "HR", "CRM", "Chat", "Tikito"];
+    private static readonly string[] ProductModules = ["HR", "CRM", "Chat", "Tikito"];
 
     public static TheoryData<string> Products => new(ProductModules);
 
@@ -49,7 +49,7 @@ public class ProjectBoundaryTests
     // ---- the solution has exactly the libraries the architecture names ----------------------------
 
     [Fact]
-    public void The_twelve_libraries_and_the_host_are_present_where_the_architecture_places_them()
+    public void The_fifteen_libraries_and_the_host_are_present_where_the_architecture_places_them()
     {
         Assert.Equal("src/Modules/AccessManagement/Nebi.AccessManagement.Core/Nebi.AccessManagement.Core.csproj", Graph.PathOf(Kernel));
         Assert.Equal("src/Modules/Authorization/Nebi.Authorization/Nebi.Authorization.csproj", Graph.PathOf(Authorization));
@@ -185,6 +185,7 @@ public class ProjectBoundaryTests
                 "Nebi.AccessManagement.CRM.UnitTests",
                 "Nebi.AccessManagement.Chat.UnitTests",
                 "Nebi.AccessManagement.HR.UnitTests",
+                "Nebi.AccessManagement.Tikito.UnitTests",
                 "Nebi.Api",
                 "Nebi.Authorization.UnitTests"
             ],
@@ -392,18 +393,19 @@ public class ProjectBoundaryTests
     }
 
     [Fact]
-    public void The_host_registers_every_product_catalogue_and_seed_and_only_HR_declares_a_reach()
+    public void The_host_registers_every_product_catalogue_and_seed_and_only_the_scoped_products_declare_a_reach()
     {
-        // HR is the one Scoped RBAC product. CRM and Chat register no scope integration because
-        // they have no data a reach could be expressed over, which is a property of what they
-        // register rather than a flag the platform checks.
+        // HR and Tikito are the Scoped RBAC products: HR over people and brands, Tikito over
+        // brands alone. CRM and Chat register no scope integration because they have no data a
+        // reach could be expressed over, which is a property of what they register rather than a
+        // flag the platform checks.
         var services = new ServiceCollection();
         services.AddProductIntegrations();
 
         using var provider = services.BuildServiceProvider();
 
         var catalogues = provider.GetServices<IProductCatalogContribution>().ToArray();
-        Assert.Equal(["chat", "crm", "hr"], catalogues.Select(catalogue => catalogue.ProductId).OrderBy(Order));
+        Assert.Equal(["chat", "crm", "hr", "tikito"], catalogues.Select(catalogue => catalogue.ProductId).OrderBy(Order));
 
         foreach (var catalogue in catalogues)
         {
@@ -413,11 +415,12 @@ public class ProjectBoundaryTests
             Assert.All(catalogue.RoleTemplates, template => Assert.StartsWith("tmpl-" + catalogue.ProductId + "-", template.TemplateRoleId));
         }
 
-        Assert.Equal(3, provider.GetServices<IAccessConfigurationSeedContribution>().Count());
+        Assert.Equal(4, provider.GetServices<IAccessConfigurationSeedContribution>().Count());
 
-        var reach = Assert.Single(provider.GetServices<IProductScopeIntegration>());
-        Assert.Equal("hr", reach.ProductId);
-        Assert.Equal(Enum.GetValues<ScopeKind>().ToHashSet(), reach.SupportedScopeKinds.ToHashSet());
+        var reaches = provider.GetServices<IProductScopeIntegration>().OrderBy(reach => reach.ProductId, StringComparer.Ordinal).ToArray();
+        Assert.Equal(["hr", "tikito"], reaches.Select(reach => reach.ProductId));
+        Assert.Equal(Enum.GetValues<ScopeKind>().ToHashSet(), reaches[0].SupportedScopeKinds.ToHashSet());
+        Assert.Equal(new HashSet<ScopeKind> { ScopeKind.Brand, ScopeKind.AllBrandsOfOrganization }, reaches[1].SupportedScopeKinds.ToHashSet());
     }
 
     // ---- helpers ---------------------------------------------------------------------------------------
@@ -443,6 +446,12 @@ public class ProjectBoundaryTests
             typeof(Nebi.AccessManagement.Chat.Core.DependencyInjection).Assembly,
             typeof(Nebi.AccessManagement.Chat.Infrastructure.DependencyInjection).Assembly,
             typeof(Nebi.AccessManagement.Chat.Presentation.DependencyInjection).Assembly
+        ],
+        "Tikito" =>
+        [
+            typeof(Nebi.AccessManagement.Tikito.Core.DependencyInjection).Assembly,
+            typeof(Nebi.AccessManagement.Tikito.Infrastructure.DependencyInjection).Assembly,
+            typeof(Nebi.AccessManagement.Tikito.Presentation.DependencyInjection).Assembly
         ],
         _ => throw new ArgumentOutOfRangeException(nameof(product), product, "No assemblies are known for this product.")
     };

@@ -86,7 +86,7 @@ internal static class ForeignProducts
         [
             new Permission("crm.customer.list", "crm", ScopeDimension.None, EntityStatus.Active),
             new Permission("crm.customer.read", "crm", ScopeDimension.None, EntityStatus.Active),
-            new Permission("hr.employee.list", "hr", ScopeDimension.None, EntityStatus.Active),
+            new Permission("hr.employee.list", "hr", ScopeDimension.Person, EntityStatus.Active),
             new Permission("hr.employee.read", "hr", ScopeDimension.Person, EntityStatus.Active),
         ],
         OrganizationProducts =

@@ -108,7 +108,10 @@ internal sealed class ProjectGraph
     /// </remarks>
     public bool IsProductModule(string project)
         => _paths.TryGetValue(project, out var path)
-           && (path.StartsWith("src/Modules/AccessManagement/HR/", StringComparison.Ordinal) || path.StartsWith("src/Modules/AccessManagement/CRM/", StringComparison.Ordinal) || path.StartsWith("src/Modules/AccessManagement/Chat/", StringComparison.Ordinal));
+           && (path.StartsWith("src/Modules/AccessManagement/HR/", StringComparison.Ordinal)
+               || path.StartsWith("src/Modules/AccessManagement/CRM/", StringComparison.Ordinal)
+               || path.StartsWith("src/Modules/AccessManagement/Chat/", StringComparison.Ordinal)
+               || path.StartsWith("src/Modules/AccessManagement/Tikito/", StringComparison.Ordinal));
 
     public IReadOnlyList<string> ProductModules()
         => [.. ProjectNames.Where(IsProductModule).OrderBy(name => name, StringComparer.Ordinal)];

@@ -104,7 +104,9 @@ public class GroupMembershipTakesEffectTests : IAsyncLifetime
 
     private async Task<string> TokenFor(string userId)
     {
-        var response = await _environment.Client.PostAsJsonAsync("/dev/token", new { userId });
+        var response = await _environment.Client.PostAsJsonAsync(
+            "/dev/token",
+            new { userId, organizationId = "org-a", productId = "access-management" });
 
         response.EnsureSuccessStatusCode();
 

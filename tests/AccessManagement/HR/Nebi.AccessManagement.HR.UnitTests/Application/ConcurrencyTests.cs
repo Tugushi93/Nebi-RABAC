@@ -60,21 +60,27 @@ public class ConcurrencyTests
         using var host = new HrTestHost();
         var context = HrTestHost.Context();
 
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
+        // A fixed amount of work rather than a fixed slice of the clock: under a loaded machine a
+        // 400 ms window can end before the reader is ever scheduled, which says nothing about the
+        // store. The reader takes a known number of decisions; the writer churns until it is done.
+        const int decisions = 2000;
         var observed = new System.Collections.Concurrent.ConcurrentBag<bool>();
+        var readerDone = 0;
 
         var reader = Task.Run(() =>
         {
-            while (!stop.IsCancellationRequested)
+            for (var taken = 0; taken < decisions; taken++)
             {
-                observed.Add(host.Decide("user-nino", "hr.employee.list").Allowed);
+                observed.Add(host.Holds("user-nino", "hr.employee.list").Allowed);
             }
+
+            Volatile.Write(ref readerDone, 1);
         });
 
         var writer = Task.Run(() =>
         {
             var index = 0;
-            while (!stop.IsCancellationRequested)
+            while (Volatile.Read(ref readerDone) == 0)
             {
                 host.Handler<CreateGroupHandler>().Handle(context, new CreateGroupCommand($"Churn {index}", $"grp-churn-{index++}"));
             }
@@ -84,7 +90,7 @@ public class ConcurrencyTests
 
         // The commits never touch the member's access, so every decision taken during the churn
         // must have seen a configuration in which they still had it.
-        Assert.NotEmpty(observed);
+        Assert.Equal(decisions, observed.Count);
         Assert.All(observed, allowed => Assert.True(allowed));
     }
 
@@ -122,11 +128,11 @@ public class ConcurrencyTests
         // Not two copies kept in step: one authoritative state, read through two contracts.
         using var host = new HrTestHost();
 
-        Assert.True(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.True(host.Holds("user-nino", "hr.employee.list").Allowed);
 
         host.Handler<RemoveGroupMemberHandler>().Handle(HrTestHost.Context(), "grp-a-hr-managers", "user-nino");
 
         Assert.Empty(host.Reader.GetCurrent().GetAssignments("user-nino", "org-a", "hr"));
-        Assert.False(host.Decide("user-nino", "hr.employee.list").Allowed);
+        Assert.False(host.Holds("user-nino", "hr.employee.list").Allowed);
     }
 }

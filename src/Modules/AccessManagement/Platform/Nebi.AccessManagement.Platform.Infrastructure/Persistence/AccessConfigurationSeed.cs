@@ -58,6 +58,7 @@ public static class AccessConfigurationSeed
             DirectoryGroups = [.. parts.SelectMany(part => part.DirectoryGroups)],
             DirectoryGroupMembers = [.. parts.SelectMany(part => part.DirectoryGroupMembers)],
             Brands = [.. parts.SelectMany(part => part.Brands)],
+            OrganizationProductBrands = [.. parts.SelectMany(part => part.OrganizationProductBrands)],
             AuditRecords = [.. parts.SelectMany(part => part.AuditRecords)]
         };
     }

@@ -36,7 +36,7 @@ public static class HrSeedData
     public static IReadOnlyList<Permission> Permissions =>
     [
         new Permission(ProfileRead, ProductId, ScopeDimension.None, EntityStatus.Active),
-        new Permission(EmployeeList, ProductId, ScopeDimension.None, EntityStatus.Active),
+        new Permission(EmployeeList, ProductId, ScopeDimension.Person, EntityStatus.Active),
         new Permission(EmployeeRead, ProductId, ScopeDimension.Person, EntityStatus.Active),
         new Permission(EmployeeUpdate, ProductId, ScopeDimension.Person, EntityStatus.Active),
         new Permission(VacationApprove, ProductId, ScopeDimension.Person, EntityStatus.Active),
@@ -291,11 +291,13 @@ public static class HrSeedData
         new DirectoryGroupMember("dg-b-finance", "emp-b-finance-1")
     ];
 
-    public static IReadOnlyList<Brand> Brands =>
+    // The brands themselves are platform rows. HR declares in which organizations its Brand
+    // dimension may reach them: an availability row per brand and organization.
+    public static IReadOnlyList<OrganizationProductBrand> OrganizationProductBrands =>
     [
-        new Brand("brand-a-1", "org-a", "Upgaming GE"),
-        new Brand("brand-a-2", "org-a", "Upgaming Mobile"),
-        new Brand("brand-b-1", "org-b", "Upgaming EU")
+        new OrganizationProductBrand("org-a", ProductId, "brand-a-1", EntityStatus.Active),
+        new OrganizationProductBrand("org-a", ProductId, "brand-a-2", EntityStatus.Active),
+        new OrganizationProductBrand("org-b", ProductId, "brand-b-1", EntityStatus.Active)
     ];
 
     /// <summary>The HR rows as one partial table set, for the composition root to hand to the platform.</summary>
@@ -316,6 +318,6 @@ public static class HrSeedData
             Employees = HrSeedData.Employees,
             DirectoryGroups = HrSeedData.DirectoryGroups,
             DirectoryGroupMembers = HrSeedData.DirectoryGroupMembers,
-            Brands = HrSeedData.Brands,
+            OrganizationProductBrands = HrSeedData.OrganizationProductBrands,
     };
 }

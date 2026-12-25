@@ -56,6 +56,28 @@ public sealed class AuthenticationSteps
     [When("{string} signs in")]
     public Task GivenUserIsSignedIn(string userId) => _state.ActAsAsync(_state.Resolve(userId));
 
+    [Given("{string} is signed in to {string}")]
+    [When("{string} signs in to {string}")]
+    public Task GivenUserIsSignedInTo(string userId, string organization)
+        => _state.ActAsAsync(_state.Resolve(userId), _state.Resolve(organization));
+
+    /// <summary>
+    /// A session in a business product rather than in the administrative application: the token a
+    /// product gateway would present. It names the product, and it opens no administrative context.
+    /// </summary>
+    [Given("{string} is signed in to {string} for product {string}")]
+    [When("{string} signs in to {string} for product {string}")]
+    public Task GivenUserIsSignedInToAProduct(string userId, string organization, string productId)
+        => _state.ActAsAsync(_state.Resolve(userId), _state.Resolve(organization), productId);
+
+    [Given("the organization administrator of {string} is signed in as {string}")]
+    public Task GivenTheOrganizationAdministratorIsSignedInAs(string organization, string userId)
+    {
+        _state.Remember($"administrator of {organization}", _state.Resolve(userId));
+
+        return _state.ActAsAsync(_state.Resolve(userId), _state.Resolve(organization));
+    }
+
     [Given("nobody is signed in")]
     public void GivenNobodyIsSignedIn()
         // Explicit rather than implied, because a feature with a Background may already have
@@ -303,36 +325,178 @@ public sealed class AuthenticationSteps
 
     [When("a development token is requested for {string}")]
     public async Task WhenADevelopmentTokenIsRequested(string userId)
-        => _state.LastResponse = await _state.Client.RequestTokenAsync(userId);
+    {
+        // An administrative session in the organization the user eligibly belongs to, or none
+        // for platform authority: the same request the sign-in steps make.
+        var id = _state.Resolve(userId);
+        var users = await _state.Client.GetDevelopmentUsersAsync();
+        var organization = users.Json.EnumerateArray()
+            .Where(user => string.Equals(user.GetProperty("userId").GetString(), id, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(user => user.GetProperty("organizations").EnumerateArray())
+            .Where(membership => membership.GetProperty("eligibleForToken").GetBoolean())
+            .Select(membership => membership.GetProperty("organizationId").GetString())
+            .OrderBy(organizationId => organizationId, StringComparer.Ordinal)
+            .FirstOrDefault();
+
+        _state.LastResponse = await _state.Client.RequestTokenAsync(id, organization, Clients.NebiClient.AdministrativeContext);
+    }
+
+    [When("a development token is requested for {string} in {string} for product {string}")]
+    public async Task WhenADevelopmentTokenIsRequestedFor(string userId, string organization, string productId)
+        => _state.LastResponse = await _state.Client.RequestTokenAsync(
+            _state.Resolve(userId),
+            string.IsNullOrWhiteSpace(organization) ? null : _state.Resolve(organization),
+            productId);
+
+    [When("a development token is requested with no organization for {string} for product {string}")]
+    public async Task WhenADevelopmentTokenIsRequestedWithoutOrganization(string userId, string productId)
+        => _state.LastResponse = await _state.Client.RequestTokenAsync(_state.Resolve(userId), null, productId);
+
+    [Then("the token is refused with reason {string}")]
+    public void ThenTheTokenIsRefusedWithReason(string reasonCode)
+    {
+        Assert.True(_state.LastResponse!.StatusCode == 400, $"Expected the token to be refused with HTTP 400. {_state.LastResponse.Describe()}");
+
+        var actual = _state.LastResponse.Json.GetProperty("reasonCode").GetString();
+
+        Assert.True(
+            string.Equals(actual, reasonCode, StringComparison.Ordinal),
+            $"Expected the token refusal reason {reasonCode}, got {actual}. {_state.LastResponse.Describe()}");
+    }
+
+    [Then("the token names organization {string}")]
+    public void ThenTheTokenNamesOrganization(string organization)
+    {
+        var expected = _state.Resolve(organization);
+        var actual = _state.LastResponse!.Json.GetProperty("organizationId").GetString();
+
+        Assert.True(
+            string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase),
+            $"Expected the token to name organization {expected}, got {actual ?? "(none)"}.");
+
+        var claim = TokenClaims().TryGetProperty("org", out var org) ? org.GetString() : null;
+        Assert.True(string.Equals(claim, expected, StringComparison.OrdinalIgnoreCase), $"Expected the org claim {expected}, got {claim ?? "(none)"}.");
+    }
+
+    [Then("the token names product {string}")]
+    public void ThenTheTokenNamesProduct(string productId)
+    {
+        var actual = _state.LastResponse!.Json.GetProperty("productId").GetString();
+
+        Assert.True(string.Equals(actual, productId, StringComparison.Ordinal), $"Expected the token to name product {productId}, got {actual}.");
+
+        var claim = TokenClaims().TryGetProperty("productId", out var product) ? product.GetString() : null;
+        Assert.True(string.Equals(claim, productId, StringComparison.Ordinal), $"Expected the productId claim {productId}, got {claim ?? "(none)"}.");
+    }
+
+    [Then("the token identifies {string}")]
+    public void ThenTheTokenIdentifies(string userId)
+    {
+        var expected = _state.Resolve(userId);
+        var claim = TokenClaims().GetProperty("sub").GetString();
+
+        Assert.True(string.Equals(claim, expected, StringComparison.OrdinalIgnoreCase), $"Expected the sub claim {expected}, got {claim}.");
+    }
+
+    private System.Text.Json.JsonElement TokenClaims()
+    {
+        var accessToken = _state.LastResponse!.Json.GetProperty("accessToken").GetString()!;
+        var payload = accessToken.Split('.')[1].Replace('-', '+').Replace('_', '/');
+
+        payload = payload.PadRight(payload.Length + ((4 - (payload.Length % 4)) % 4), '=');
+
+        return System.Text.Json.JsonDocument.Parse(Convert.FromBase64String(payload)).RootElement.Clone();
+    }
 
     [When("the development users are listed")]
     public async Task WhenTheDevelopmentUsersAreListed()
         => _state.LastResponse = await _state.Client.GetDevelopmentUsersAsync();
 
+    [Then("development user {string} may select organization {string} for products {string}")]
+    public void ThenDevelopmentUserMaySelect(string userId, string organizationId, string products)
+    {
+        var membership = DevelopmentMembership(userId, organizationId);
+
+        Assert.True(membership.HasValue, $"Development user '{userId}' lists no membership of '{organizationId}'.");
+        Assert.True(membership!.Value.GetProperty("eligibleForToken").GetBoolean(), $"Expected '{userId}' to be eligible for a token in '{organizationId}'.");
+
+        var expected = PlatformSteps.Split(products).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        var actual = membership.Value.GetProperty("products").EnumerateArray().Select(entry => entry.GetString()!).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+
+        Assert.True(
+            expected.SequenceEqual(actual, StringComparer.OrdinalIgnoreCase),
+            $"Expected '{userId}' in '{organizationId}' to select [{string.Join(", ", expected)}], got [{string.Join(", ", actual)}].");
+    }
+
+    [Then("development user {string} may not select organization {string}")]
+    public void ThenDevelopmentUserMayNotSelect(string userId, string organizationId)
+    {
+        var membership = DevelopmentMembership(userId, organizationId);
+
+        Assert.False(
+            membership.HasValue && membership.Value.GetProperty("eligibleForToken").GetBoolean(),
+            $"Expected '{userId}' not to be eligible for a token in '{organizationId}'.");
+    }
+
+    [Then("development user {string} is a platform administrator with no eligible organization")]
+    public void ThenDevelopmentUserIsPlatformAdministrator(string userId)
+    {
+        var user = DevelopmentUser(userId);
+
+        Assert.True(user.GetProperty("platformAdministrator").GetBoolean(), $"Expected '{userId}' to be flagged as a platform administrator.");
+        Assert.True(
+            user.GetProperty("organizations").EnumerateArray().All(membership => !membership.GetProperty("eligibleForToken").GetBoolean()),
+            $"Expected '{userId}' to have no eligible organization membership.");
+    }
+
+    [Then("the development users list carries no roles and no permissions")]
+    public void ThenTheDevelopmentUsersListCarriesNoRights()
+    {
+        var body = _state.LastResponse!.Body;
+
+        Assert.False(body.Contains("\"roles\"", StringComparison.OrdinalIgnoreCase), "The identities list must not describe roles.");
+        Assert.False(body.Contains("\"permissions\"", StringComparison.OrdinalIgnoreCase), "The identities list must not describe permissions.");
+        Assert.False(body.Contains("\"assignments\"", StringComparison.OrdinalIgnoreCase), "The identities list must not describe assignments.");
+    }
+
+    private System.Text.Json.JsonElement DevelopmentUser(string userId)
+    {
+        var id = _state.Resolve(userId);
+        var user = _state.LastResponse!.Json.EnumerateArray()
+            .FirstOrDefault(entry => string.Equals(entry.GetProperty("userId").GetString(), id, StringComparison.OrdinalIgnoreCase));
+
+        Assert.True(user.ValueKind != System.Text.Json.JsonValueKind.Undefined, $"No development user '{id}' is listed.");
+
+        return user;
+    }
+
+    private System.Text.Json.JsonElement? DevelopmentMembership(string userId, string organizationId)
+    {
+        var id = _state.Resolve(organizationId);
+        var membership = DevelopmentUser(userId).GetProperty("organizations").EnumerateArray()
+            .FirstOrDefault(entry => string.Equals(entry.GetProperty("organizationId").GetString(), id, StringComparison.OrdinalIgnoreCase));
+
+        return membership.ValueKind == System.Text.Json.JsonValueKind.Undefined ? null : membership;
+    }
+
     [Then("the token asserts no organization membership")]
     public void ThenTheTokenAssertsNoOrganizationMembership()
     {
-        var organizations = _state.LastResponse!.Json.GetProperty("organizations").EnumerateArray().ToArray();
+        var organization = _state.LastResponse!.Json.TryGetProperty("organizationId", out var value) && value.ValueKind == System.Text.Json.JsonValueKind.String
+            ? value.GetString()
+            : null;
 
         Assert.True(
-            organizations.Length == 0,
+            organization is null,
             "Platform authority is not an organization membership, so the token must assert none. " +
-            $"It asserted: {string.Join(", ", organizations.Select(o => o.GetString()))}.");
+            $"It asserted: {organization}.");
+
+        Assert.False(TokenClaims().TryGetProperty("org", out _), "The token must carry no org claim.");
     }
 
     [Then("the token asserts membership of {string}")]
     public void ThenTheTokenAssertsMembershipOf(string organizationId)
-    {
-        var organizations = _state.LastResponse!.Json
-            .GetProperty("organizations")
-            .EnumerateArray()
-            .Select(entry => entry.GetString())
-            .ToArray();
-
-        Assert.True(
-            organizations.Contains(organizationId, StringComparer.OrdinalIgnoreCase),
-            $"Expected the token to assert '{organizationId}', but it asserted: {string.Join(", ", organizations)}.");
-    }
+        => ThenTheTokenNamesOrganization(organizationId);
 
     [Then("the token carries no roles and no permissions")]
     public void ThenTheTokenCarriesNoRolesAndNoPermissions()
